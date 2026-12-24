@@ -22,6 +22,7 @@ Catégories : **Entre adultes** (par défaut) et **P'tits tannants** (8 à 12 an
 
 - `langues/fr-CA.js` : tous les textes et les phrases. Autre langue : copier, traduire, changer la clé, ajouter une ligne `<script>` dans `index.html`. Le choix de langue apparaît tout seul.
 - `js/reseau.js` : connexion entre les cells, réutilisable par les autres jeux (`FolleriesReseau.joindre(jeu, code, role)`).
+- Déconnexions : un cell coupé a 30 s pour revenir avant que la partie continue sans lui, et garde sa place, ses points, sa réponse et son vote même après. Si l'appareil qui tient la partie perd le réseau, le temps arrête. `VERSION` dans `js/niaiseries.js` est à changer quand les échanges entre cells changent : les cells pas à jour voient un bouton Recharger.
 - `js/moteur.js` : règles, sans affichage. `js/niaiseries.js` : écrans et déroulement, `Niaiseries.monter(element, { langue, quitter })`.
 - `js/orthographe.js` et `lib/fr-mots-v1.txt` : le correcteur de Menteries, copiés tels quels. `js/correction.js` l'appelle avec prudence (dans le doute, on touche à rien) et ajoute `lib/mots-blagues-v1.txt` : joual, sacres doux, prénoms, villes, marques et anglais courant à laisser tranquilles. Un mot corrigé à tort? L'ajouter dans ce fichier. Sans dictionnaire, le jeu marche pareil, sans correction.
 - `style.css` : tout est sous `.nia`.

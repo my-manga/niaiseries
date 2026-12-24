@@ -4,6 +4,7 @@
 const M = self.NiaiseriesMoteur, R = self.FolleriesReseau, C = self.FolleriesCorrection || { charger() {}, corriger: x => x }, LANGUES = self.NIAISERIES_LANGUES;
 const JEU = 'niaiseries', T_ECRIRE = 90, T_VOTER = 45, T_POINTS = 25, T_ETAPE = 4, T_GAGNANTE = 7, REPRISE = 30 * 60000;
 const LONGUEURS = [4, 7, 10], CATEGORIES = ['a', 'k'];
+const VERSION = '2026-12-24-3';   // à changer à chaque mise en ligne qui touche aux échanges entre cells
 const SITE_PUBLIC = 'https://my-manga.github.io/niaiseries/';
 
 const lire = (k, max) => { try { const v = JSON.parse(localStorage.getItem(JEU + '-' + k)); return v && (!max || Date.now() - v.ts < max) ? v.v : null; } catch { return null; } };
@@ -48,7 +49,7 @@ let S = { v: 'accueil' };        // écran courant et formulaires
 let H = null, HE = null;         // partie tenue par cet appareil, et ce qu'elle montre
 let J = null;                    // ce joueur
 let L = null;                    // partie sur un seul cell
-let salle = null, pairs = [], horloge = null, essai = 0, envoye = '';
+let part = false, salle = null, pairs = [], horloge = null, essai = 0, envoye = '';
 
 // ---------- affichage ----------
 let dernier = '', dernierePhase = '';
@@ -58,9 +59,11 @@ function dessiner() {
   app.classList.toggle('n-tele', S.v === 'tele');
   if (vue !== dernier) {
     const y = self.scrollY, f = document.activeElement?.dataset?.a ? [document.activeElement.dataset.a, document.activeElement.dataset.i] : null;
+    const ecrivait = document.activeElement?.id === 'n-rep' && [document.activeElement.selectionStart, document.activeElement.selectionEnd];
     app.innerHTML = vue; dernier = vue;
     const champ = app.querySelector('#n-rep');
     if (champ) champ.value = brouillon();
+    if (champ && ecrivait && phase === dernierePhase) { champ.focus({ preventScroll: true }); champ.setSelectionRange(...ecrivait); }   // le clavier reste ouvert
     const qr = app.querySelector('#n-qr'); if (qr) dessinerQR(qr);
     if (phase === dernierePhase) {
       if (f) app.querySelector(`[data-a="${f[0]}"]${f[1] ? `[data-i="${f[1]}"]` : ''}`)?.focus({ preventScroll: true });
@@ -164,10 +167,13 @@ un() {
 const formulaire = () => `<form id="f-rep" class="n-carte"><label for="n-rep">${t('ecris')}</label><textarea id="n-rep" rows="2" maxlength="${M.MAX_TEXTE}" autocomplete="off" autocapitalize="none" enterkeyhint="send" placeholder="${t('ecris_ph')}" data-foyer></textarea>${erreur()}<button class="n-btn">${t('b_envoyer')}</button></form>`;
 const listeVotes = (o, mien, vote) => `<div class="n-bulles">${o.map((x, i) => i === mien ? `<div class="n-bulle n-tienne"><span class="n-rep">${esc(x)}</span><small>${t('la_tienne')}</small></div>` : `<button type="button" class="n-bulle ${i === vote ? 'n-sel' : ''}" aria-pressed="${i === vote}" data-a="voter" data-i="${i}"><span class="n-rep">${esc(x)}</span></button>`).join('')}</div>`;
 const confirmation = () => S.sur ? `<div class="n-carte n-sur" role="alertdialog"><p>${t(H ? 'sur_h' : 'sur_j')}</p><div class="n-duo">${btn('quitter', 'b_oui')}${btn('pas_sur', 'b_non', 'n-pale')}</div></div>` : '';
+const autreVersion = () => { const l = H.pl.filter(p => p.ov && !p.g).map(p => p.n); return l.length ? `<div class="n-carte n-sur"><p>${t('version_h', { n: l.length, noms: noms(l) })}</p></div>` : ''; };
 const message = (a, b, v, boutons = '') => `<section class="n-carte"><h2>${t(a, v)}</h2><p>${t(b, v)}</p>${boutons}</section>`;
 
 function vueJeu() {
-  const s = J.hs, k = J.k, tete = haut(`<span class="n-moi-puce">${esc(J.nom)}</span>${S.sur ? '' : btn('sur', 'quitter', 'n-petit n-clair')}`) + confirmation();
+  const s = J.hs, k = J.k; let tete = haut(`<span class="n-moi-puce">${esc(J.nom)}</span>${S.sur ? '' : btn('sur', 'quitter', 'n-petit n-clair')}`) + confirmation();
+  if (s && s.ph !== 'ferme' && !H && s.ver !== VERSION) tete += `<div class="n-carte n-sur"><p>${t('version_j')}</p>${btn('recharger', 'b_recharger')}</div>`;
+  if (H) tete += autreVersion();
   if (!s) return tete + (J.trouve ? message('hote_parti', 'hote_parti2') : message('introuvable', 'introuvable2', { code: J.code }, `<div class="n-pile">${btn('reessayer', 'b_reessayer')}${btn('autre_code', 'b_autre', 'n-pale')}</div>`));
   if (s.ph === 'ferme') return haut(retour()) + message('fermee', 'accroche');
   const moi = s.pl.find(p => p.k === k), refus = s.ref?.[k];
@@ -203,7 +209,7 @@ ${puces(s.pl)}<p class="n-dit">${t('joueurs_n', { n })}. ${manque > 0 ? t('encor
 }
 // L'écran télé : il tient la partie et montre tout, mais il joue pas.
 function vueTele(s) {
-  const tete = haut(`<span class="n-moi-puce">${t('code_de', { code: H.c })}</span>${S.sur ? '' : btn('sur', 'quitter', 'n-petit n-clair')}`) + confirmation();
+  const tete = haut(`<span class="n-moi-puce">${t('code_de', { code: H.c })}</span>${S.sur ? '' : btn('sur', 'quitter', 'n-petit n-clair')}`) + confirmation() + autreVersion();
   const passer = `<div class="n-hote">${btn('h_passer', 'b_passer', 'n-petit n-clair')}</div>`;
   const gang = `<ul class="n-puces">${s.pl.map(p => `<li class="${p.g ? 'n-absent' : p.ok ? '' : 'n-pasfait'}">${esc(p.n)}${p.ok ? ' ✓' : ''}</li>`).join('')}</ul>`;
   switch (s.ph) {
@@ -248,7 +254,7 @@ function recevoir() {
     const x = p.presence || {};
     if (x.r !== 'j' || typeof x.k !== 'string' || typeof x.n !== 'string' || p.kind === 'agent') continue;
     const n = x.n.trim().slice(0, 14); if (!n || x.k.length > 20) continue;
-    if (!vus.has(x.k) || (x.d || 0) > (vus.get(x.k).d || 0)) vus.set(x.k, { ...x, n });
+    if (!vus.has(x.k) || (x.d || 0) > (vus.get(x.k).d || 0)) vus.set(x.k, { ...x, n, coupe: p.coupe });
   }
   // Les joueurs connus d'abord, pour qu'un nouveau venu prenne pas la place ou le nom de quelqu'un.
   for (const pl of H.pl) pl.g = vus.has(pl.k) ? 0 : 1;
@@ -258,7 +264,7 @@ function recevoir() {
     let pl = H.pl.find(p => p.k === x.k);
     if (!pl) {
       const meme = H.pl.find(p => M.norm(p.n) === M.norm(x.n));
-      if (meme && !meme.g) { H.ref[x.k] = 'nom'; continue; }
+      if (meme && !meme.g && !vus.get(meme.k)?.coupe) { H.ref[x.k] = 'nom'; continue; }
       if (meme) { pl = meme; pl.k = x.k; pl.g = 0; }
       else {
         if (H.pl.filter(p => !p.g).length >= M.MAX_JOUEURS) { H.ref[x.k] = 'plein'; continue; }
@@ -266,6 +272,7 @@ function recevoir() {
         H.pl.push(pl);
       }
     }
+    pl.ov = x.ver !== VERSION && x.k !== H.moi?.k ? 1 : 0;
     if (x.g && H.g && x.g !== H.g) continue;   // réponses d'une autre partie
     if (H.ph === 'ecrit' && Array.isArray(x.a) && x.a[0] === H.r && typeof x.a[1] === 'string' && x.a[1].trim()) H.rep[pl.id] = x.a[1].slice(0, M.MAX_TEXTE);
     if (H.ph === 'vote' && Array.isArray(x.v) && x.v[0] === H.r && H.choix[x.v[1]] && pl.r0 <= H.r) {
@@ -280,6 +287,7 @@ function recevoir() {
 function tic() {
   if (!H || H.ph === 'salon' || H.ph === 'fin') return;
   if (!presents().some(p => p.k !== H.moi?.k)) return pousser();   // tout le monde est parti : on met en pause
+  if (salle?.enLigne && !salle.enLigne()) return pousser();       // cet appareil a perdu le réseau : le temps des autres arrête
   if (--H.t <= 0) return suite();
   pousser();
 }
@@ -309,7 +317,7 @@ const etapes = rv => { const e = []; const z = rv.filter(x => !x.f.length).lengt
 const noter = (bons, rv, q) => { for (const x of rv) if (x.g && !x.m) bons.push({ q, t: x.t, by: x.by, v: x.f.length }); };
 const meilleure = rv => { const x = rv.filter(x => x.g).sort((a, b) => a.m - b.m)[0]; return x && { t: x.t, by: x.by, m: x.m }; };
 function etat() {
-  const s = { c: H.c, g: H.g, k: H.cat, ph: H.ph, r: H.r, qn: H.qn, tot: H.tot, m: M.multDe(H.qn, H.tot), t: Math.max(0, H.t), tm: H.tm,
+  const s = { c: H.c, ver: VERSION, g: H.g, k: H.cat, ph: H.ph, r: H.r, qn: H.qn, tot: H.tot, m: M.multDe(H.qn, H.tot), t: Math.max(0, H.t), tm: H.tm,
     pl: H.pl.map(p => ({ k: p.k, n: p.n, s: p.s, d: p.d, ...(p.g && { g: 1 }), ...((H.ph === 'ecrit' ? H.rep[p.id] : H.ph === 'vote' && H.votes[p.id] !== undefined) && { ok: 1 }), ...(p.x && { x: 1 }), ...(H.ph === 'vote' && H.choix.some(c => c.by.includes(p.id)) && { i: H.choix.findIndex(c => c.by.includes(p.id)) }), ...(p.r0 > H.r && H.ph !== 'salon' && { w: 1 }) })) };
   if (Object.keys(H.ref).length) s.ref = H.ref;
   if (H.ph !== 'salon' && H.ph !== 'fin') s.q = H.phrases[H.qn - 1].p;
@@ -355,7 +363,7 @@ async function joindre(code, nom, avant) {
   });
   // On renvoie aussi ce qu'on avait déjà répondu : utile après un rechargement de la page.
   const der = o => { const r = Math.max(0, ...Object.keys(o).map(Number)); return r ? [r, o[r]] : null; };
-  salle.presence({ r: 'j', k: J.k, n: nom, d: Date.now(), g: J.g || null, a: der(J.my), v: der(J.vote) }).catch(() => {});
+  salle.presence({ r: 'j', k: J.k, n: nom, ver: VERSION, d: Date.now(), g: J.g || null, a: der(J.my), v: der(J.vote) }).catch(() => {});
   setTimeout(() => { if (J === moi && !J.trouve && S.v === 'attente') { S.v = 'jeu'; dessiner(); } }, 10000);
   eveil();
 }
@@ -417,6 +425,10 @@ const GESTES = {
   reprise_u() { L = lire('un', REPRISE); if (!L) return aller('accueil'); C.charger(); actif('u'); montrerUn(L.ph); eveil(); },
   sur() { S.sur = true; dessiner(); }, pas_sur() { S.sur = false; dessiner(); },
   quitter() { if (S.v === 'un') return GESTES.un_quitter(); fermer(); aller('accueil'); },
+  async recharger() {   // le navigateur peut garder 10 minutes les vieux fichiers : on les redemande avant de recharger
+    part = true; const f = [...document.querySelectorAll('script[src],link[rel=stylesheet]')].map(e => e.src || e.href).filter(u => u.startsWith(location.origin));
+    try { await Promise.all([location.pathname, ...f].map(u => fetch(u, { cache: 'reload' }))); } catch {} location.reload();
+  },
   reessayer() { const x = J; fermer(); joindre(x.code, x.nom, x); },
   autre_code() { const x = J; fermer(); aller('joindre', { code: x.trouve ? x.code : '', nom: x.nom }); },
   async inviter() {
@@ -440,7 +452,7 @@ const GESTES = {
   un_encore() { commencerUn(L.pl.map(p => p.n), L.ph_.length, L.cat); },
   un_quitter() { L = null; garder('un', null); actif(''); aller('accueil'); }
 };
-app.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) GESTES[b.dataset.a]?.(+b.dataset.i, b.dataset.i); });
+app.addEventListener('click', e => { if (H || J || L) eveil(); const b = e.target.closest('[data-a]'); if (b && !b.disabled) GESTES[b.dataset.a]?.(+b.dataset.i, b.dataset.i); });
 app.addEventListener('input', e => { if (e.target.id === 'n-rep' && S.v === 'jeu' && J?.hs) { J.brouillon = { r: J.hs.r, t: e.target.value }; garderJ(); } });
 app.addEventListener('keydown', e => { if (e.target.id === 'n-rep' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.target.form.requestSubmit(); } });
 app.addEventListener('submit', e => {
@@ -464,7 +476,7 @@ app.addEventListener('submit', e => {
     if (J?.hs?.ph === 'ecrit') { S.err = ''; repondre(x); }
   }
 });
-self.addEventListener('beforeunload', e => { if (H && H.ph !== 'fin') e.preventDefault(); });
+self.addEventListener('beforeunload', e => { if (H && H.ph !== 'fin' && !part) e.preventDefault(); });
 
 // ---------- démarrage ----------
 R.charger();

@@ -5,16 +5,20 @@ const RACINE = path.join(__dirname, '..');
 const dors = ms => new Promise(r => setTimeout(r, ms));
 
 async function relais(n = 3) {
-  const { Aedes } = require('aedes'), ws = require('ws'), ports = [], serveurs = [];
+  const { Aedes } = require('aedes'), ws = require('ws'), ports = [], serveurs = [], bloques = new Set(), muets = new WeakSet();
   for (let i = 0; i < n; i++) {
-    const b = await Aedes.createBroker(), s = http.createServer(), w = new ws.WebSocketServer({ server: s, handleProtocols: p => [...p][0] });
+    const b = await Aedes.createBroker({ preConnect: (c, p, f) => f(null, ![...bloques].some(x => p.clientId.startsWith(x))), authorizeForward: (c, p) => muets.has(c) ? null : p }), s = http.createServer(), w = new ws.WebSocketServer({ server: s, handleProtocols: p => [...p][0] });
     w.on('connection', (c, req) => b.handle(ws.createWebSocketStream(c), req));
     await new Promise(r => s.listen(0, '127.0.0.1', r)); ports.push('ws://127.0.0.1:' + s.address().port + '/mqtt'); serveurs.push({ b, s, w });
   }
-  return { ports, serveurs, couper(i) { serveurs[i].w.clients.forEach(c => c.terminate()); serveurs[i].s.close(); } };
+  // décrocher : les liens d'un cell sautent, comme quand Android ou iOS les ferme. Avec ms, il reste sans réseau ce temps-là.
+  const decrocher = async (cell, ms = 0) => { const id = cell.lien || await cell.js(`self.LIEN`); if (ms) bloques.add(id); for (const { b } of serveurs) for (const [k, c] of Object.entries(b.clients)) if (k.startsWith(id)) c.conn.destroy(); if (ms) { await dors(ms); bloques.delete(id); } };
+  // rendre muet : les liens ont l'air ouverts, mais plus rien n'arrive (passage du wifi au réseau cellulaire)
+  const muet = async cell => { const id = await cell.js(`self.LIEN`); for (const { b } of serveurs) for (const [k, c] of Object.entries(b.clients)) if (k.startsWith(id)) muets.add(c); };
+  return { ports, serveurs, decrocher, muet, couper(i) { serveurs[i].w.clients.forEach(c => c.terminate()); serveurs[i].s.close(); } };
 }
-async function site() {
-  const s = http.createServer((q, r) => { const f = path.join(RACINE, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')); if (!f.startsWith(RACINE) || !fs.existsSync(f)) return r.writeHead(404).end(); r.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : 'text/html; charset=utf-8' }).end(fs.readFileSync(f)); });
+async function site(retouche = (f, x) => x) {
+  const s = http.createServer((q, r) => { const f = path.join(RACINE, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')); if (!f.startsWith(RACINE) || !fs.existsSync(f)) return r.writeHead(404).end(); r.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : 'text/html; charset=utf-8' }).end(retouche(path.basename(f), fs.readFileSync(f))); });
   await new Promise(r => s.listen(0, '127.0.0.1', r)); return 'http://127.0.0.1:' + s.address().port + '/';
 }
 class Cell {
@@ -28,6 +32,8 @@ class Cell {
   memoire() { return this.js(`({l:{...localStorage},s:{...sessionStorage}})`); }
   gele() { this.p.kill('SIGSTOP'); } degele() { this.p.kill('SIGCONT'); }
   tue() { this.p.kill('SIGKILL'); }
+  // Mise en veille ou changement d'app : la page gèle, ses liens se ferment, puis elle revient à l'écran.
+  async veille(r, ms) { this.lien = await this.js(`self.LIEN`); await this.js(`(()=>{Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});document.dispatchEvent(new Event('visibilitychange'));return 1})()`); this.gele(); await r.decrocher(this); await dors(ms); this.degele(); this.lien = 0; await this.js(`(()=>{Object.defineProperty(document,'visibilityState',{configurable:true,value:'visible'});document.dispatchEvent(new Event('visibilitychange'));return 1})()`); }
   async recharge(url) { const m = await this.memoire(); this.tue(); const c = new Cell(this.nom, url || this.args[1], this.args[2], m); await c.pret; return c; }
   async creer() { await this.pret; await this.tap('f_creer'); await this.remplir({ 'n-nom': this.nom }, 'f-creer'); await jusqua(() => this.voit('Fais embarquer')); return (await this.js(`document.querySelector('.n-codegros').textContent`)); }
   async joindre(code) { await this.pret; await this.tap('f_joindre'); await this.remplir({ 'n-code': code, 'n-nom': this.nom }, 'f-joindre'); }
@@ -64,6 +70,7 @@ function cell() {
           x.addEventListener('unhandledrejection', e => console.log('REJET', e.reason));
           for (const [k, s] of [['l', 'localStorage'], ['s', 'sessionStorage']]) for (const [a, b] of Object.entries(m.x.memoire?.[k] || {})) x[s].setItem(a, b);
         } }); w = d.window;
+        while (!w.mqtt) await dors(20); { const vrai = w.mqtt; w.mqtt = { connect: (u, o) => { w.LIEN = o.clientId.slice(0, -1); return vrai.connect(u, o); } }; }
         while (!w.Niaiseries || !w.document.querySelector('#app').innerHTML) await dors(20);
       } else { v = w.eval(m.x); if (v && typeof v.then === 'function') v = await v; }
       process.send({ n: m.n, v });

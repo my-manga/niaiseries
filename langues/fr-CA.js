@@ -78,6 +78,8 @@ lisez: 'Lisez la phrase à voix haute, puis chacun écrit la sienne en cachette.
 passe: 'Passe le cell à', regardez: 'Les autres, regardez ailleurs!', cest_moi: 'C’est moi',
 vote_de: '{nom} vote',
 // connexion
+version_j: 'Ton cell pis celui de l’hôte ont pas la même version du jeu. Rechargez la page sur les deux.', b_recharger: 'Recharger',
+version_h: '{noms} a une autre version du jeu. Recharge la page sur son cell.|{noms} ont une autre version du jeu. Rechargez la page sur leurs cells.',
 hote_parti: 'On attend l’hôte', hote_parti2: 'L’appareil qui tient la partie est peut-être en veille. Ça reprend dès qu’il revient.',
 introuvable: 'Partie introuvable', introuvable2: 'Aucune partie ouverte avec le code {code}. Vérifie le code avec l’hôte.',
 b_reessayer: 'Réessayer', b_autre: 'Changer de code',

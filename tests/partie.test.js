@@ -147,6 +147,45 @@ async autrepartie(url, r) { // un cell qui se souvient d'une vieille partie emba
   const b = new Cell('Bravo', url, r.ports, { l: { 'niaiseries-joueur': JSON.stringify(vieux) } }); await b.pret; await b.tap('reprise_j'); await jusqua(() => h.voit('2 joueurs')); await jusqua(() => b.voit('T’es dedans')); await dors(300);
   await partieVide(h, [h, b], 'même code'); return 'aucune vieille réponse, la case est vide';
 },
+async versions(url, r) { // un cell pas à jour, ou un hôte pas à jour : les deux côtés le disent, et la partie marche pareil
+  const vieux = await site((f, x) => f === 'niaiseries.js' ? String(x).replace(/VERSION = '[^']+'/, "VERSION = 'vieille'") : x);
+  for (const [uh, uj] of [[url, vieux], [vieux, url]]) {
+    const h = new Cell('Hôte', uh, r.ports), a = new Cell('Alpha', uj, r.ports), b = new Cell('Bravo', uh, r.ports); await h.pret; const code = await h.creer(); await a.joindre(code); await b.joindre(code); await jusqua(() => h.voit('3 joueurs'));
+    await jusqua(() => h.voit('Alpha a une autre version')); await jusqua(() => a.voit('pas la même version')); assert(await a.js(`!!document.querySelector('[data-a=recharger]')`)); assert(!(await b.voit('même version'))); assert(!(await h.voit('Bravo a une autre')));
+    await h.tap('h_partir'); await jusqua(() => a.js(`!!document.querySelector('#n-rep')`)); await a.ecrire('ça marche pareil'); await jusqua(async () => Object.keys((await etatHote(h)).rep).length === 1); [h, a, b].forEach(x => x.tue());
+  }
+  return 'signalée des deux côtés';
+},
+async silence(url, r) {  // des liens qui ont l'air ouverts mais où plus rien passe : refaits tout seuls, chez un joueur puis chez l'hôte
+  const [c] = await gang(3, url, r.ports); await c[0].tap('h_partir'); for (const x of c) await jusqua(() => x.js(`!!document.querySelector('#n-rep')`));
+  await r.muet(c[1]); for (const x of c) await x.ecrire(x.nom); const a = await jusqua(() => c[1].js(`!!document.querySelector('[data-a=voter]')`), 25000, 'Bravo rattrape la partie');
+  const t0 = (await etatHote(c[0])).t; await r.muet(c[0]); await c[2].voter(); let d = Date.now(); await jusqua(async () => Object.keys((await etatHote(c[0])).votes).length === 1, 25000, 'l’hôte réentend les autres'); const b = Date.now() - d, mange = t0 - (await etatHote(c[0])).t; assert(mange <= 12, 'temps coulé : ' + mange);
+  return `joueur rattrapé en ${(a / 1000).toFixed(0)} s, hôte en ${(b / 1000).toFixed(0)} s, ${mange} s de vote mangées`;
+},
+async six(url, r) {      // partie à 6 : les cells tombent un à la fois, puis l'hôte
+  const [c] = await gang(6, url, r.ports), notes = [], note = (q, ms) => notes.push(q + ' ' + (ms / 1000).toFixed(1) + ' s');
+  const etat = () => etatHote(c[0]), ecran = (x, s) => x.js(`!!document.querySelector('${s}')`), la = async (nom) => { const p = (await etat()).pl.find(p => p.n === nom); return p && !p.g; };
+  await c[0].tap('h_long', 4); await c[0].tap('h_partir'); for (const x of c) await jusqua(() => ecran(x, '#n-rep'));
+  // 1. veille courte pendant l'écriture, sans envoyer : la réponse commencée reste
+  await c[1].remplir({ 'n-rep': 'brouillon de Bravo' }); await c[1].veille(r, 5000); let d = Date.now(); await jusqua(async () => (await ecran(c[1], '#n-rep')), 15000, 'Bravo revient'); assert(await la('Bravo'), 'Bravo sorti pour 5 s'); assert.equal(await c[1].js(`document.querySelector('#n-rep').value`), 'brouillon de Bravo');
+  await c[1].ecrire('Bravo revenu'); await jusqua(async () => { const H = await etat(); return H.rep[H.pl.find(p => p.n === 'Bravo').id]; }, 15000, 'réponse de Bravo reçue'); note('retour après 5 s', Date.now() - d);
+  // 2. changement d'app de 18 s pendant que les autres finissent : la phrase l'attend
+  const dort = c[2].veille(r, 18000); await dors(800); for (const i of [0, 3, 4, 5]) await c[i].ecrire(c[i].nom + ' 1'); await dort; d = Date.now();
+  assert.equal((await etat()).ph, 'ecrit', 'la phrase a passé sans Charlie, parti 18 s'); await jusqua(() => ecran(c[2], '#n-rep'), 15000); await c[2].ecrire('Charlie revenu'); await jusqua(async () => (await etat()).ph === 'vote', 15000, 'au vote'); note('retour après 18 s', Date.now() - d);
+  // 3. vote fait, puis veille : le vote reste, même écran au retour
+  for (const x of c) await jusqua(() => ecran(x, '[data-a=voter]')); await c[3].voter(); await dors(500); const v = (await etat()).votes; await c[3].veille(r, 6000); await jusqua(() => ecran(c[3], '.n-bulle.n-sel'), 9000, 'vote de Delta encore marqué'); assert.deepEqual((await etat()).votes, v);
+  // 4. réseau perdu 12 s (métro, ascenseur) sans que la page gèle, vote fait hors ligne
+  const coupe = r.decrocher(c[4], 12000); await dors(1500); await c[4].voter(); await coupe; d = Date.now(); await jusqua(async () => { const H = await etat(); return H.votes[H.pl.find(p => p.n === 'Écho').id] !== undefined; }, 15000, 'vote hors ligne de Écho'); note('vote hors ligne arrivé', Date.now() - d);
+  // 5. l'hôte tombe 12 s sans réseau, page active : le temps des autres arrête
+  const t0 = (await etat()).t; await r.decrocher(c[0], 12000); d = Date.now(); await jusqua(() => c[5].js(`!!document.querySelector('[data-a=voter]')`), 15000, 'Foxtrot revoit le vote'); await dors(1500); const t1 = (await etat()).t; note('temps mangé pendant la coupure de 12 s de l’hôte :', (t0 - t1) * 1000); assert(t0 - t1 <= 8, 'le temps a coulé pendant que l’hôte était coupé : ' + (t0 - t1) + ' s'); assert.equal((await etat()).ph, 'vote');
+  for (const i of [0, 1, 2, 5]) await c[i].voter(); await jusqua(async () => (await etat()).ph === 'devoile', 15000, 'dévoilement');
+  // 6. l'hôte en veille 20 s, puis 7. une longue veille (55 s) : le joueur est sorti, revient à sa place avec ses points
+  await c[0].veille(r, 20000); d = Date.now(); await jusqua(() => c[5].voit('Phrase 1 de'), 15000); note('hôte de retour après 20 s', Date.now() - d);
+  while ((await etat()).ph !== 'points') { await c[0].tap('h_passer').catch(() => {}); await dors(150); } const pts = Object.fromEntries((await etat()).pl.map(p => [p.n, p.s])); await c[0].tap('h_passer'); await jusqua(() => ecran(c[5], '#n-rep'));
+  const long = c[5].veille(r, 50000); await dors(1000); for (const i of [0, 1, 2, 3, 4]) await c[i].ecrire(c[i].nom + ' 2'); await jusqua(async () => (await etat()).ph === 'vote', 48000, 'la partie continue sans Foxtrot'); assert(!(await la('Foxtrot'))); await long; d = Date.now();
+  await jusqua(() => la('Foxtrot'), 15000, 'Foxtrot de retour'); note('retour après 50 s', Date.now() - d); const H = await etat(); assert.equal(H.pl.length, 6, 'joueur en double'); for (const p of H.pl) assert.equal(p.s, pts[p.n], 'points de ' + p.n); await jusqua(async () => (await ecran(c[5], '[data-a=voter]')) || (await c[5].voit('prochaine')), 9000); await jusqua(() => ecran(c[5], '[data-a=voter]'), 5000, 'Foxtrot peut voter');
+  return notes.join('; ');
+},
 async unseul(url, r) {  // un seul cell qu'on se passe, avec rechargement
   let c = new Cell('Solo', url, r.ports); await c.pret; await c.tap('f_un'); await c.tap('ajouter'); await c.remplir({ 'n-j0': 'Aa', 'n-j1': 'Bb', 'n-j2': 'aa' }, 'f-noms'); assert(await c.voit('même nom'));
   await c.remplir({ 'n-j2': 'Cc' }); await c.tap('long_un', 4); await c.js(`document.querySelector('#f-noms').requestSubmit()`);
