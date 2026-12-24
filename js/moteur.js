@@ -1,0 +1,47 @@
+/* Règles de Niaiseries, sans affichage ni réseau (testable seul). */
+(() => {
+const MAX_TEXTE = 60, MIN_CHOIX = 4, MIN_JOUEURS = 3, MAX_JOUEURS = 10, POINTS = 500;
+// Même pointage que Menteries : 500 par vote, ×1 la première moitié, ×2 la deuxième, ×3 la finale.
+const multDe = (i, tot) => i === tot ? 3 : i <= Math.ceil((tot - 1) / 2) ? 1 : 2;
+const melanger = (a, r = Math.random) => { a = a.slice(); for (let i = a.length; i > 1;) { const j = r() * i-- | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const norm = s => String(s ?? '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+// Même allure pour toutes les réponses : rien dans la forme ne trahit l'auteur (la majuscule vient du CSS).
+const polir = s => {
+  return String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_TEXTE).replace(/'/g, '’').replace(/([^.])\.$/, '$1').trim();
+};
+const cle = p => { let h = 5381; for (const c of p) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return h.toString(36); };
+
+function piger(phrases, n, vues = [], r = Math.random) {
+  let libres = phrases.filter(x => !vues.includes(cle(x.p)));
+  let gardees = vues;
+  if (libres.length < n) { libres = phrases; gardees = []; }
+  const pigees = melanger(libres, r).slice(0, n);
+  return { pigees, vues: gardees.concat(pigees.map(x => cle(x.p))) };
+}
+
+/* reponses : {joueur: texte} -> choix [{t, by:[joueurs], m:1 si maison}]
+   Le raton complète jusqu'à 4 choix : à 3 joueurs, chacun a ainsi 3 réponses entre lesquelles voter. */
+function construire(phrase, reponses, r = Math.random) {
+  const g = new Map();
+  for (const [k, t] of Object.entries(reponses)) { const n = norm(t) || String(t).trim(); if (!n) continue; if (!g.has(n)) g.set(n, { t: polir(t), by: [] }); g.get(n).by.push(k); }
+  const choix = [...g.values()];
+  if (!choix.length) return [];
+  for (const m of melanger(phrase.m, r)) { if (choix.length >= MIN_CHOIX) break; if (!g.has(norm(m))) choix.push({ t: polir(m), by: [], m: 1 }); }
+  return melanger(choix, r);
+}
+
+/* votes : {joueur: index} -> {delta, rv}. rv est en ordre de dévoilement, gagnante à la fin. */
+function depouiller(choix, votes, mult) {
+  const delta = {}, qui = choix.map(() => []);
+  for (const [k, i] of Object.entries(votes)) if (choix[i] && !choix[i].by.includes(k)) qui[i].push(k);
+  const max = Math.max(0, ...qui.map(q => q.length));
+  const rv = choix.map((c, i) => {
+    const v = qui[i].length, pts = c.m ? 0 : v * POINTS * mult;
+    for (const a of c.by) delta[a] = (delta[a] || 0) + pts;
+    return { t: c.t, by: c.by, m: c.m ? 1 : 0, f: qui[i], pts, g: v && v === max ? 1 : 0 };
+  }).filter(x => x.by.length || x.f.length).sort((a, b) => a.f.length - b.f.length || b.m - a.m);
+  return { delta, rv };
+}
+const gagnants = pl => { const top = Math.max(...pl.map(p => p.s)); return pl.filter(p => p.s === top).map(p => p.n); };
+self.NiaiseriesMoteur = { MAX_TEXTE, MIN_JOUEURS, MAX_JOUEURS, melanger, norm, polir, cle, multDe, piger, construire, depouiller, gagnants };
+})();

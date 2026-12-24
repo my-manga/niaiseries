@@ -1,0 +1,27 @@
+# Niaiseries
+
+Jeu de party en français québécois, 3 à 10 joueurs. Chacun complète une phrase absurde sur son cell, puis tout le monde vote pour la réponse la plus drôle. Deuxième jeu de Folleries, après Menteries.
+
+- **Un cell par personne** : un joueur ouvre la partie (son cell la tient et il joue aussi), les autres entrent avec le code ou le code QR.
+- **Un seul cell** : on se le passe.
+
+## Règles choisies
+
+- Même pointage que Menteries : 500 points par vote reçu, ×1 la première moitié, ×2 la deuxième, ×3 la finale. À égalité, les gagnants se partagent la victoire. Un vote chacun, jamais pour soi.
+- Pas d'équivalent aux 1000 points de Menteries pour la vraie réponse : ici, il y en a pas.
+- Moins de 4 réponses (3 joueurs, ou quelqu'un a rien écrit) : le raton complète jusqu'à 4 choix, sans points. À 3, chacun choisit donc entre 3 réponses au lieu de 2, et c'est plus dur de deviner qui a écrit quoi.
+- Deux réponses identiques sont fusionnées, et les deux auteurs ont les points.
+
+## Fichiers
+
+- `langues/fr-CA.js` : tous les textes et les phrases. Autre langue : copier, traduire, changer la clé, ajouter une ligne `<script>` dans `index.html`. Le choix de langue apparaît tout seul.
+- `js/reseau.js` : connexion entre les cells, réutilisable par les autres jeux (`FolleriesReseau.joindre(jeu, code, role)`).
+- `js/moteur.js` : règles, sans affichage. `js/niaiseries.js` : écrans et déroulement, `Niaiseries.monter(element, { langue, quitter })`.
+- `style.css` : tout est sous `.nia`.
+- `lib/` : MQTT.js 5.17.0 (MIT) et qrcode-generator 1.4.4 (MIT).
+
+Sur le site public, les noms et les réponses passent par des serveurs de messages publics et gratuits (Eclipse, HiveMQ, EMQX); le jeu n'y laisse rien d'enregistré. Sur une page Claude, la connexion passe par la page elle-même.
+
+## Tests
+
+`NODE_PATH=<dossier avec jsdom, aedes et ws> node tests/moteur.test.js`, `tests/claude.test.js` et `tests/partie.test.js [scénario]` (parties complètes simulées, un processus par cell).

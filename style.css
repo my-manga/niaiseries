@@ -1,0 +1,104 @@
+/* Look de Niaiseries : pancarte de détour, cônes orange et dossard fluo. Tout est sous .nia. */
+:root{color-scheme:light dark}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+.nia{--fond:light-dark(#00706b,#052b2a);--fond2:light-dark(#00524f,#021817);--sur:#fff;
+--carte:light-dark(#ffffff,#0f4442);--encre:light-dark(#10211f,#effaf8);--doux:light-dark(#48605d,#b4d3cf);--trait:light-dark(#cfe0de,#2b6a66);
+--cone:#ff7a1a;--noir:#170d02;--fluo:#d8f21a;--err:light-dark(#b3201a,#ffb0a6);
+min-height:100vh;min-height:100dvh;box-sizing:border-box;background:var(--fond);color:var(--sur);font:500 17px/1.45 Overpass,system-ui,sans-serif;
+max-width:none;padding:14px max(16px,calc(50vw - 270px)) 36px;overflow-x:clip}
+.nia *{box-sizing:border-box;min-width:0}
+.nia h1,.nia h2,.nia p,.nia ul,.nia ol{margin:0;padding:0}
+.nia h1,.nia h2,.n-marque,.n-geant,.n-rang{font-family:"Titan One",Overpass,sans-serif;font-weight:400;line-height:1.08}
+.nia h1{font-size:52px;font-size:clamp(46px,14vw,68px);text-shadow:0 4px 0 var(--fond2)}
+.nia h2{font-size:26px}
+.nia .n-h2{margin:20px 0 12px}
+.n-haut{display:flex;align-items:center;gap:8px;min-height:44px;margin-bottom:12px}
+.n-marque{font-size:21px;margin-right:auto}
+.n-moi-puce{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.n-hero{text-align:center;padding:6px 0 14px}
+.n-hero p{max-width:22em;margin:8px auto 0;font-size:18px}
+.n-hero h2{margin-top:10px}
+.nia .n-gagnant{font-size:40px;overflow-wrap:anywhere}
+.n-raton{display:block;width:min(230px,58vw);height:auto;margin:0 auto 4px}
+.n-ligne{height:14px;margin:0 -16px 18px;background:repeating-linear-gradient(-45deg,var(--cone) 0,var(--cone) 16px,#fff 16px,#fff 32px)}
+.n-carte{background:var(--carte);color:var(--encre);border-radius:18px;padding:18px;margin:14px 0}
+.n-carte h2+p,.n-carte p+p{margin-top:8px}
+.n-pile{display:grid;gap:12px;margin:14px 0}
+.n-duo{display:flex;gap:10px;margin-top:12px}.n-duo>*{flex:1 1 0}
+.n-btn{display:block;white-space:normal;width:100%;min-height:56px;padding:12px 18px;border:3px solid var(--noir);border-radius:16px;background:var(--cone);color:var(--noir);font:900 18px/1.2 Overpass,system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 0 var(--noir);touch-action:manipulation}
+.n-carte .n-btn,.n-carte .n-inviter{margin-top:14px}
+.n-duo .n-btn{margin-top:0}
+.n-btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--noir)}
+.n-btn:disabled{opacity:.45;cursor:not-allowed}
+.n-pale{background:#fff;color:var(--noir)}
+.n-sel{background:var(--fluo);color:var(--noir)}
+.n-clair{background:transparent;color:inherit;border-color:currentColor;box-shadow:none}
+.n-petit{width:auto;min-height:44px;padding:8px 14px;font-size:16px;border-width:2px;border-radius:12px}
+.nia :focus-visible{outline:4px solid var(--fluo);outline-offset:2px}
+.n-carte :focus-visible{outline-color:var(--cone)}
+.nia label,.nia legend{display:block;font-weight:700;margin:14px 0 6px;padding:0}
+.nia input,.nia textarea{display:block;width:100%;padding:12px 14px;border:3px solid var(--trait);border-radius:12px;background:light-dark(#fff,#06302f);color:var(--encre);font:700 19px/1.35 Overpass,system-ui,sans-serif;resize:none}
+.nia .n-code{text-transform:uppercase;letter-spacing:2px}
+.nia ::placeholder{color:var(--doux);font-weight:500;opacity:1}
+.n-err{color:var(--err);font-weight:700;margin-top:10px!important}
+.n-long{border:0;margin:16px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.n-long legend{float:left;width:100%}
+.n-long .n-btn{flex:1 1 76px;margin-top:0;padding:8px 6px;font-size:15px}
+.n-surfond{margin-bottom:18px}
+.n-joueur{display:flex;gap:8px;margin-top:10px}
+.n-carte .n-x{flex:0 0 56px;margin:0;padding:0;font-size:26px}
+.nia details ol{padding-left:22px;margin:12px 0}.nia details li{margin:6px 0}
+.nia summary{cursor:pointer;font-weight:900;min-height:28px}
+.n-menu{color:var(--doux);font-size:15px}
+.n-reprise{border:4px solid var(--fluo)}
+/* la pancarte */
+.n-pancarte{background:var(--cone);color:var(--noir);border-radius:18px;padding:6px;margin:12px 0}
+.n-pancarte p{border:4px solid var(--noir);border-radius:13px;padding:18px 14px 15px;font:900 23px/1.28 Overpass,system-ui,sans-serif;text-align:center;overflow-wrap:break-word}
+.n-trou{display:inline-block;width:3.6em;height:.9em;border-bottom:5px solid var(--noir)}
+.n-pancarte mark{background:#fff;color:var(--noir);border-radius:6px;padding:2px 7px 0;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.n-legende{text-align:center;font-weight:700;margin:-4px 0 16px!important}
+.n-etiq{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-weight:700}
+.n-etiq .n-m1{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
+.n-etiq b{background:var(--fluo);color:var(--noir);border-radius:8px;padding:4px 10px 2px;font-weight:900}
+.n-minut{display:flex;align-items:center;gap:12px;margin:12px 0;font-weight:700}
+.n-minut span{flex:none;min-width:7.2em;text-align:right;font-variant-numeric:tabular-nums}
+.n-barre{flex:1;height:16px;border-radius:8px;overflow:hidden;background:var(--fond2)}
+.n-barre i{display:block;height:100%;width:100%;background:repeating-linear-gradient(-45deg,var(--cone) 0,var(--cone) 11px,#fff 11px,#fff 22px);transition:width 1s linear}
+/* les bulles */
+.n-bulles{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;list-style:none}
+.n-bulle{position:relative;white-space:normal;display:block;width:100%;text-align:left;background:var(--carte);color:var(--encre);border:0;border-radius:20px;padding:15px 18px 13px;font:500 16px/1.35 Overpass,system-ui,sans-serif}
+.n-bulle::after{content:"";position:absolute;left:28px;bottom:-11px;border:12px solid transparent;border-bottom:0;border-left-width:0;border-top-color:var(--carte)}
+.n-bulle:nth-child(even)::after{left:auto;right:28px;border-left-width:12px;border-right-width:0}
+button.n-bulle{min-height:60px;cursor:pointer;touch-action:manipulation}
+.n-rep{display:block;font-weight:900;font-size:20px;line-height:1.25;overflow-wrap:anywhere}
+.n-rep::first-letter{text-transform:uppercase}
+.n-bulle.n-sel,.n-bulle.n-gagne{background:var(--fluo);color:var(--noir)}
+.n-bulle.n-sel::after,.n-bulle.n-gagne::after{border-top-color:var(--fluo)}
+.n-tienne{background:transparent;color:var(--sur);box-shadow:inset 0 0 0 2px var(--trait)}
+.n-tienne::after{display:none}.n-tienne small{font-size:15px}
+.n-par{margin-top:4px!important;font-weight:700}.n-votes{font-size:15px}
+.n-ruban{display:block;font:400 17px/1.2 "Titan One",Overpass,sans-serif;margin-bottom:6px}
+.n-pts{background:var(--fluo);color:var(--noir);border-radius:7px;padding:3px 7px 1px;font-weight:900;white-space:nowrap}
+.n-gagne .n-pts{background:var(--noir);color:var(--fluo)}
+.n-dit{margin:14px 0!important;text-align:center;font-weight:700}
+.n-hote{display:flex;justify-content:center;margin-top:22px}
+.n-puces{display:flex;flex-wrap:wrap;gap:8px;list-style:none;justify-content:center}
+.n-puces li{background:var(--fluo);color:var(--noir);font-weight:900;border-radius:10px;padding:8px 12px 5px;overflow-wrap:anywhere}
+.n-puces .n-absent{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
+.n-inviter{display:flex;gap:14px;align-items:center}
+#n-qr{flex:0 0 136px;background:#fff;padding:9px;border-radius:12px;line-height:0}#n-qr svg{width:118px;height:118px}
+.n-inviter p{overflow-wrap:anywhere}
+.n-geant{font-size:46px;overflow-wrap:anywhere;color:var(--fluo)}
+.nia .n-codegros{color:var(--noir);background:var(--fluo);border-radius:12px;text-align:center;padding:12px 6px 9px;margin-top:14px;font-size:32px;letter-spacing:1px}
+.n-passe{text-align:center;padding:60px 0 50px;font-size:19px;font-weight:700}
+.n-passe .n-geant{margin:12px 0 20px}
+.n-tableau{list-style:none;display:grid;gap:4px;margin-top:12px!important}
+.n-tableau li{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;font-weight:700}
+.n-tableau .n-premier{background:var(--fluo);color:var(--noir);font-size:20px}
+.n-tableau .n-moi{box-shadow:inset 0 0 0 3px var(--cone)}
+.n-rang{flex:0 0 1.5em;font-size:20px}.n-nom{flex:1;overflow-wrap:anywhere}.n-tot{white-space:nowrap;font-variant-numeric:tabular-nums}
+.n-sur{border:4px solid var(--cone)}
+@keyframes n-pop{0%{transform:scale(.7) rotate(-3deg);opacity:0}70%{transform:scale(1.04) rotate(1deg)}100%{transform:none;opacity:1}}
+.n-pop{animation:n-pop .42s ease-out}
+@media (max-width:360px){.n-inviter{flex-direction:column}.n-pancarte p{font-size:21px}}
+@media (prefers-reduced-motion:reduce){.n-pop{animation:none}.n-barre i{transition:none}}
