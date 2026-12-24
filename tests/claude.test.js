@@ -19,7 +19,7 @@ function page(langues = ['fr-CA']) {
 }
 const att = async (f, m) => { for (let i = 0; i < 100; i++) { if (f()) return; await dors(60); } throw new Error('trop long ' + m); };
 (async () => {
-  const a = page(), b = page(), c = page();
+  const a = page(), b = page(), c = page(); assert.equal(a.q('a.n-btn').href, 'https://my-manga.github.io/niaiseries/');
   a.tap('f_creer'); a.form('f-creer', { 'n-nom': 'Un' }); await att(() => a.q('.n-codegros'), 'salon'); assert(!a.q('#n-qr') && !a.q('[data-a=inviter]'));
   const code = a.q('.n-codegros').textContent; for (const [x, n] of [[b, 'Deux'], [c, 'Trois']]) { x.tap('f_joindre'); x.form('f-joindre', { 'n-code': code.toLowerCase(), 'n-nom': n }); }
   await att(() => a.t().includes('3 joueurs'), 'gang'); a.tap('h_long', 4); a.tap('h_partir');
@@ -29,5 +29,5 @@ const att = async (f, m) => { for (let i = 0; i < 100; i++) { if (f()) return; a
     await att(() => a.t().includes('Qui a écrit'), 'dévoile'); while (!a.t().includes('Total :')) { a.tap('h_passer'); await dors(20); } a.tap('h_passer');
   }
   await att(() => c.q('.n-gagnant'), 'fin'); console.log('page Claude : OK,', c.q('.n-gagnant').textContent);
-  const d = page(['fr-CA', 'en-CA']); assert(d.t().includes('English')); d.tap('langue', 'en-CA'); assert(d.t().includes('Sillies')); d.tap('f_un'); d.form('f-noms', { 'n-j0': 'A', 'n-j1': 'B', 'n-j2': 'C' }); assert(d.t().includes('Test ')); console.log('deuxième langue sans toucher au code : OK'); process.exit();
+  const d = page(['fr-CA', 'en-CA']); assert(d.t().includes('English')); d.tap('langue', 'en-CA'); assert(d.t().includes('Sillies')); d.tap('f_un'); d.tap('ajouter'); d.form('f-noms', { 'n-j0': 'A', 'n-j1': 'B', 'n-j2': 'C' }); assert(d.t().includes('Test ')); console.log('deuxième langue sans toucher au code : OK'); process.exit();
 })().catch(e => { console.log('RATÉ', e.message.slice(0, 500)); process.exit(1); });

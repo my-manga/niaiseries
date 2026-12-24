@@ -3,7 +3,8 @@
 (() => {
 const M = self.NiaiseriesMoteur, R = self.FolleriesReseau, LANGUES = self.NIAISERIES_LANGUES;
 const JEU = 'niaiseries', T_ECRIRE = 90, T_VOTER = 45, T_POINTS = 25, T_ETAPE = 4, T_GAGNANTE = 7, REPRISE = 30 * 60000;
-const LONGUEURS = [4, 7, 10];
+const LONGUEURS = [4, 7, 10], CATEGORIES = ['a', 'k'];
+const SITE_PUBLIC = 'https://my-manga.github.io/niaiseries/';
 
 const lire = (k, max) => { try { const v = JSON.parse(localStorage.getItem(JEU + '-' + k)); return v && (!max || Date.now() - v.ts < max) ? v.v : null; } catch { return null; } };
 const garder = (k, v) => { try { v == null ? localStorage.removeItem(JEU + '-' + k) : localStorage.setItem(JEU + '-' + k, JSON.stringify({ v, ts: Date.now() })); } catch {} };
@@ -44,7 +45,7 @@ const nb = n => esc(n.toLocaleString(D().nombre));
 const noms = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + D().ui.et + a.at(-1);
 
 let S = { v: 'accueil' };        // écran courant et formulaires
-let H = null;                    // partie tenue par cet appareil
+let H = null, HE = null;         // partie tenue par cet appareil, et ce qu'elle montre
 let J = null;                    // ce joueur
 let L = null;                    // partie sur un seul cell
 let salle = null, pairs = [], horloge = null, essai = 0, envoye = '';
@@ -52,8 +53,9 @@ let salle = null, pairs = [], horloge = null, essai = 0, envoye = '';
 // ---------- affichage ----------
 let dernier = '', dernierePhase = '';
 function dessiner() {
-  const vue = S.v === 'jeu' ? vueJeu() : (VUES[S.v] || VUES.accueil)();
-  const phase = S.v + '|' + (S.v === 'jeu' ? (J?.hs?.ph || '') + (J?.hs?.r || '') : S.v === 'un' ? L.ph + L.i + L.tour : '');
+  const vue = S.v === 'jeu' ? vueJeu() : S.v === 'tele' ? vueTele(HE) : (VUES[S.v] || VUES.accueil)();
+  const phase = S.v + '|' + (S.v === 'jeu' ? (J?.hs?.ph || '') + (J?.hs?.r || '') : S.v === 'tele' ? HE.ph + HE.r : S.v === 'un' ? L.ph + L.i + L.tour : '');
+  app.classList.toggle('n-tele', S.v === 'tele');
   if (vue !== dernier) {
     const y = self.scrollY, f = document.activeElement?.dataset?.a ? [document.activeElement.dataset.a, document.activeElement.dataset.i] : null;
     app.innerHTML = vue; dernier = vue;
@@ -66,7 +68,7 @@ function dessiner() {
     } else { self.scrollTo?.(0, 0); app.querySelector('[data-foyer]')?.focus({ preventScroll: true }); }
     dernierePhase = phase;
   }
-  if (S.v === 'jeu' && J?.hs) direct(J.hs);
+  if (S.v === 'jeu' && J?.hs) direct(J.hs); else if (S.v === 'tele') direct(HE);
 }
 function direct(s) {   // ce qui bouge chaque seconde, sans redessiner
   const mettre = (k, x) => app.querySelectorAll(`[data-l="${k}"]`).forEach(e => { if (e.textContent !== x) e.textContent = x; });
@@ -98,6 +100,8 @@ const etiquette = s => `<p class="n-etiq"><span>${t('phrase_sur', { i: s.qn, n: 
 const minuterie = () => `<div class="n-minut"><div class="n-barre"><i id="n-barre"></i></div><span data-l="t"></span></div>`;
 const choixLongueur = (a, v) => `<fieldset class="n-long"><legend>${t('longueur')}</legend>${LONGUEURS.map(n => `<button type="button" class="n-btn n-petit ${v === n ? 'n-sel' : 'n-pale'}" aria-pressed="${v === n}" data-a="${a}" data-i="${n}">${t('phrases_n', { n })}</button>`).join('')}</fieldset>`;
 
+const choixCategorie = (a, v = 'a') => `<fieldset class="n-long"><legend>${t('categorie')}</legend>${CATEGORIES.map(c => `<button type="button" class="n-btn n-petit ${v === c ? 'n-sel' : 'n-pale'}" aria-pressed="${v === c}" data-a="${a}" data-i="${c}">${t('cat_' + c)}</button>`).join('')}<p>${t('cat_' + v + '_texte')}</p></fieldset>`;
+
 const revele = (x, neuf) => `<li class="n-bulle ${x.g ? 'n-gagne' : ''} ${neuf ? 'n-pop' : ''}">
 ${x.g && x.der ? `<b class="n-ruban">${x.m ? t('maison_gagne') : t('gagnante')}</b>` : ''}
 <p class="n-rep">${esc(x.t)}</p><p class="n-par">${t('par', { noms: x.m ? D().ui.maison : noms(x.by) })}${x.pts ? ` <b class="n-pts">+${nb(x.pts)}</b>` : ''}</p>
@@ -122,11 +126,12 @@ ${s.bons?.length ? `<h2 class="n-h2">${t('palmares')}</h2>${s.bons.map(b => `${p
 const VUES = {
 accueil() {
   const h = lire('hote', REPRISE), j = lire('joueur', REPRISE), u = lire('un', REPRISE);
-  const rep = h ? ['reprise_h', t('reprendre_h', { code: h.H.c })] : j ? ['reprise_j', t('reprendre_j', { code: j.code })] : null;
+  const rep = h ? ['reprise_h', t('reprendre_h', { code: h.H.c })] : j ? ['reprise_j', t('reprendre_j', { code: j.code })] : u ? ['reprise_u', t('reprendre_u')] : null;
   return `<div class="n-hero">${RATON(brut('mascotte'))}<h1>${t('titre')}</h1><p>${t('accroche')}</p></div><div class="n-ligne" aria-hidden="true"></div>
 ${S.err ? `<div class="n-carte">${erreur()}</div>` : ''}
+${R.surClaude ? `<div class="n-carte"><p>${t('essai_prive')}</p><a class="n-btn" href="${SITE_PUBLIC}" target="_blank" rel="noopener">${t('b_site')}</a></div>` : ''}
 ${rep ? `<div class="n-carte n-reprise"><p>${rep[1]}</p>${btn(rep[0], 'b_reprendre')}</div>` : ''}
-<div class="n-pile">${btn('f_creer', 'b_creer')}${btn('f_joindre', 'b_joindre', 'n-pale')}${btn(u ? 'reprise_u' : 'f_un', u ? 'b_reprendre' : 'b_un', 'n-pale')}</div>
+<div class="n-pile">${btn('f_un', 'b_un')}${btn('f_tele', 'b_tele', 'n-pale')}${btn('f_creer', 'b_creer', 'n-pale')}${btn('f_joindre', 'b_joindre', 'n-pale')}</div>
 <details class="n-carte"><summary>${t('comment')}</summary><ol>${D().ui.regles.map(x => `<li>${esc(x)}</li>`).join('')}</ol><p>${t('regles_plus')}</p><p class="n-menu">${t(R.surClaude ? 'prive' : 'relais')}</p></details>
 ${codesLangue.length > 1 ? `<fieldset class="n-long n-surfond"><legend>${t('langue')}</legend>${codesLangue.map(c => `<button type="button" class="n-btn n-petit ${c === langue ? 'n-sel' : 'n-pale'}" aria-pressed="${c === langue}" data-a="langue" data-i="${esc(c)}">${esc(LANGUES[c].nom)}</button>`).join('')}</fieldset>` : ''}
 ${options.quitter ? btn('sortir', 'quitter', 'n-clair') : ''}`;
@@ -140,8 +145,8 @@ joindre: () => `${haut(retour())}<form id="f-joindre" class="n-carte"><h2>${t('j
 <button class="n-btn">${t('b_embarquer')}</button></form>`,
 attente: () => `${haut(retour())}<div class="n-hero">${RATON(brut('mascotte'))}<h2>${t(S.msg, { code: S.code })}</h2></div>`,
 noms: () => `${haut(retour())}<form id="f-noms" class="n-carte"><h2>${t('qui_joue')}</h2><p>${t('un_texte')}</p>
-${S.gang.map((n, i) => `<div class="n-joueur"><input id="n-j${i}" aria-label="${t('joueur_n', { n: i + 1 })}" placeholder="${t('joueur_n', { n: i + 1 })}" maxlength="14" autocomplete="off" value="${esc(n)}">${S.gang.length > 3 ? `<button type="button" class="n-btn n-pale n-x" data-a="retirer" data-i="${i}" aria-label="${t('retirer')}">×</button>` : ''}</div>`).join('')}
-${S.gang.length < M.MAX_JOUEURS ? btn('ajouter', 'b_ajouter', 'n-pale') : ''}${choixLongueur('long_un', S.long || 7)}${erreur()}<button class="n-btn">${t('b_go')}</button></form>`,
+${S.gang.map((n, i) => `<div class="n-joueur"><input id="n-j${i}" aria-label="${t('joueur_n', { n: i + 1 })}" placeholder="${t('joueur_n', { n: i + 1 })}" maxlength="14" autocomplete="off" value="${esc(n)}">${S.gang.length > M.MIN_JOUEURS ? `<button type="button" class="n-btn n-pale n-x" data-a="retirer" data-i="${i}" aria-label="${t('retirer')}">×</button>` : ''}</div>`).join('')}
+${S.gang.length < M.MAX_JOUEURS ? btn('ajouter', 'b_ajouter', 'n-pale') : ''}${choixLongueur('long_un', S.long || 7)}${choixCategorie('cat_un', S.cat)}${erreur()}<button class="n-btn">${t('b_go')}</button></form>`,
 un() {
   const nom = L.pl[L.tour]?.n, s = { ...L, qn: L.i + 1, tot: L.ph_.length, q: L.ph_[L.i].p, m: M.multDe(L.i + 1, L.ph_.length) }, sortie = S.sur ? '' : btn('sur', 'quitter', 'n-petit n-clair');
   const tete = haut(sortie) + confirmation();
@@ -172,7 +177,7 @@ function vueJeu() {
   if (moi.w && s.ph !== 'points' && s.ph !== 'fin') return tete + `<div class="n-hero">${RATON(brut('mascotte'))}<h2>${t('prochaine')}</h2></div>`;
   const hote = H && (s.ph === 'ecrit' || s.ph === 'vote' || s.ph === 'devoile') ? `<div class="n-hote">${btn('h_passer', 'b_passer', 'n-petit n-clair')}</div>` : '';
   switch (s.ph) {
-  case 'salon': return tete + (H ? salonHote(s) : `<div class="n-hero">${RATON(brut('mascotte'))}<h2>${t('salon_attente')}</h2><p>${t('salon_attente2')}</p></div>${puces(s.pl)}`);
+  case 'salon': return tete + (H ? salonHote(s) : `<div class="n-hero">${RATON(brut('mascotte'))}<h2>${t('salon_attente')}</h2><p>${t('salon_attente2')}</p><p>${t('categorie')} : <b>${t('cat_' + (s.k || 'a'))}</b></p></div>${puces(s.pl)}`);
   case 'ecrit':
     if (moi.ok && J.edite !== s.r) return `${tete}${etiquette(s)}${pancarte(s.q, J.my[s.r])}${minuterie()}<section class="n-carte"><h2>${t('envoyee')}</h2><p data-l="rep"></p>${btn('modifier', 'b_changer', 'n-pale')}</section>${hote}`;
     return `${tete}${etiquette(s)}${pancarte(s.q)}${minuterie()}${formulaire()}${hote}`;
@@ -190,19 +195,36 @@ function vueJeu() {
 function salonHote(s) {
   const n = s.pl.filter(p => !p.g).length, manque = M.MIN_JOUEURS - n;
   return `<section class="n-carte"><h2>${t('salon_titre')}</h2>
-${R.surClaude ? `<p>${t('salon_prive')}</p>` : `<div class="n-inviter"><div id="n-qr"></div><p>${t('salon_qr', { site: adresse().replace(/^https?:\/\//, '') })}</p></div>`}
-<p class="n-geant n-codegros">${esc(H.c)}</p>${R.surClaude ? '' : btn('inviter', S.copie ? 'copie' : 'b_inviter', 'n-pale')}</section>
+${R.surClaude ? `<p>${t('salon_prive')}</p>` : `<div class="n-inviter"><div id="n-qr" role="img" aria-label="${t('qr')}"></div><p>${t('salon_qr', { site: adresse().replace(/^https?:\/\//, '') })}</p></div>`}
+<p class="n-geant n-codegros">${esc(H.c)}</p>${R.surClaude || H.tele ? '' : btn('inviter', S.copie ? 'copie' : 'b_inviter', 'n-pale')}</section>
 ${puces(s.pl)}<p class="n-dit">${t('joueurs_n', { n })}. ${manque > 0 ? t('encore_n', { n: manque }) : t('salon_pret')}</p>
-${choixLongueur('h_long', H.tot).replace('n-long', 'n-long n-surfond')}${btn('h_partir', 'b_partir', '', manque > 0 ? 'disabled' : '')}`;
+<div class="n-reglages">${choixLongueur('h_long', H.tot)}${choixCategorie('h_cat', H.cat)}</div><div class="n-surfond"></div>${btn('h_partir', 'b_partir', '', manque > 0 ? 'disabled' : '')}
+<p class="n-dit">${t(H.tele ? 'garder_tele' : 'garder_cell')}</p>`;
+}
+// L'écran télé : il tient la partie et montre tout, mais il joue pas.
+function vueTele(s) {
+  const tete = haut(`<span class="n-moi-puce">${t('code_de', { code: H.c })}</span>${S.sur ? '' : btn('sur', 'quitter', 'n-petit n-clair')}`) + confirmation();
+  const passer = `<div class="n-hote">${btn('h_passer', 'b_passer', 'n-petit n-clair')}</div>`;
+  const gang = `<ul class="n-puces">${s.pl.map(p => `<li class="${p.g ? 'n-absent' : p.ok ? '' : 'n-pasfait'}">${esc(p.n)}${p.ok ? ' ✓' : ''}</li>`).join('')}</ul>`;
+  switch (s.ph) {
+  case 'salon': return `${tete}<div class="n-deux"><div class="n-hero">${RATON(brut('mascotte'))}<h1>${t('titre')}</h1></div><div>${salonHote(s)}</div></div>`;
+  case 'ecrit': return `${tete}${etiquette(s)}${pancarte(s.q)}${minuterie()}<h2 class="n-h2">${t('tele_ecrire')}</h2>${gang}${passer}`;
+  case 'vote': return `${tete}${etiquette(s)}${pancarte(s.q)}${minuterie()}<h2 class="n-h2">${t('tele_voter')}</h2>
+<ul class="n-bulles">${s.o.map(x => `<li class="n-bulle"><span class="n-rep">${esc(x)}</span></li>`).join('')}</ul><div class="n-surfond"></div>${gang}${passer}`;
+  case 'devoile': return tete + vueDevoile(s) + passer;
+  case 'points': return tete + vuePoints(s) + btn('h_passer', s.qn < s.tot ? 'b_suivante' : 'b_finale');
+  case 'fin': return `${tete}${vueFin(s)}<div class="n-pile">${btn('h_encore', 'b_rejouer')}</div>`;
+  }
+  return tete;
 }
 const brouillon = () => L && S.v === 'un' ? '' : J?.brouillon?.r === J?.hs?.r ? J.brouillon.t : J?.my[J.hs?.r] || '';
 
 // ---------- hôte ----------
-async function ouvrir(nom, reprise) {
+async function ouvrir(nom, reprise, tele) {
   const n = ++essai;
   aller('attente', { msg: 'ouverture' });
-  H = reprise ? reprise.H : { c: '', ph: 'salon', pl: [], no: 0, r: 0, qn: 0, tot: 7, phrases: [], rep: {}, votes: {}, choix: [], rv: [], st: 0, t: 0, tm: 1, bons: [], ref: {}, moi: { k: rid(), n: nom } };
-  J = reprise ? reprise.J : { k: H.moi.k, nom, my: {}, vote: {}, trouve: true }; J.hs = null;
+  H = reprise ? reprise.H : { c: '', ph: 'salon', pl: [], no: 0, r: 0, qn: 0, tot: 7, phrases: [], rep: {}, votes: {}, choix: [], rv: [], st: 0, t: 0, tm: 1, bons: [], ref: {}, cat: S.cat || 'a', ...(tele ? { tele: 1 } : { moi: { k: rid(), n: nom } }) };
+  J = reprise ? reprise.J : tele ? null : { k: H.moi.k, nom, my: {}, vote: {}, trouve: true }; if (J) J.hs = null; HE = etat();
   for (let i = 0; ; i++) {
     if (!reprise) H.c = M.melanger(D().codes)[0] + (10 + Math.random() * 90 | 0);
     try { const x = await R.joindre(JEU, H.c, 'hote', { force: !!reprise }); if (n !== essai) return x.leave(); salle = x; break; }
@@ -212,7 +234,7 @@ async function ouvrir(nom, reprise) {
       H = J = null; actif(''); return aller('accueil', { err: e?.code === 'module' ? 'e_module' : 'e_salle' });
     }
   }
-  actif('h'); pairs = []; envoye = ''; S.v = 'jeu'; S.err = '';
+  actif('h'); pairs = []; envoye = ''; S.v = H.tele ? 'tele' : 'jeu'; S.err = '';
   salle.onPeers(c => { pairs = c.peers; recevoir(); });
   clearInterval(horloge); horloge = setInterval(tic, 1000);
   recevoir(); eveil();
@@ -221,7 +243,7 @@ const presents = () => H.pl.filter(p => !p.g && p.r0 <= H.r);
 function recevoir() {
   if (!H) return;
   const vus = new Map();
-  for (const p of [...pairs, { presence: { r: 'j', d: 1, ...H.moi } }]) {
+  for (const p of [...pairs, ...(H.moi ? [{ presence: { r: 'j', d: 1, ...H.moi } }] : [])]) {
     const x = p.presence || {};
     if (x.r !== 'j' || typeof x.k !== 'string' || typeof x.n !== 'string' || p.kind === 'agent') continue;
     const n = x.n.trim().slice(0, 14); if (!n || x.k.length > 20) continue;
@@ -255,7 +277,7 @@ function recevoir() {
 }
 function tic() {
   if (!H || H.ph === 'salon' || H.ph === 'fin') return;
-  if (!presents().some(p => p.k !== H.moi.k)) return pousser();   // tout le monde est parti : on met en pause
+  if (!presents().some(p => p.k !== H.moi?.k)) return pousser();   // tout le monde est parti : on met en pause
   if (--H.t <= 0) return suite();
   pousser();
 }
@@ -285,7 +307,7 @@ const etapes = rv => { const e = []; const z = rv.filter(x => !x.f.length).lengt
 const noter = (bons, rv, q) => { for (const x of rv) if (x.g && !x.m) bons.push({ q, t: x.t, by: x.by, v: x.f.length }); };
 const meilleure = rv => { const x = rv.filter(x => x.g).sort((a, b) => a.m - b.m)[0]; return x && { t: x.t, by: x.by, m: x.m }; };
 function etat() {
-  const s = { c: H.c, ph: H.ph, r: H.r, qn: H.qn, tot: H.tot, m: M.multDe(H.qn, H.tot), t: Math.max(0, H.t), tm: H.tm,
+  const s = { c: H.c, k: H.cat, ph: H.ph, r: H.r, qn: H.qn, tot: H.tot, m: M.multDe(H.qn, H.tot), t: Math.max(0, H.t), tm: H.tm,
     pl: H.pl.map(p => ({ k: p.k, n: p.n, s: p.s, d: p.d, ...(p.g && { g: 1 }), ...((H.ph === 'ecrit' ? H.rep[p.id] : H.ph === 'vote' && H.votes[p.id] !== undefined) && { ok: 1 }), ...(p.x && { x: 1 }), ...(p.r0 > H.r && H.ph !== 'salon' && { w: 1 }) })) };
   if (Object.keys(H.ref).length) s.ref = H.ref;
   if (H.ph !== 'salon' && H.ph !== 'fin') s.q = H.phrases[H.qn - 1].p;
@@ -297,17 +319,17 @@ function etat() {
 }
 function pousser() {
   if (!H || !salle) return;
-  const s = etat(); J.hs = s;
+  const s = HE = etat(); if (J) J.hs = s;
   const texte = JSON.stringify(s);
-  if (texte !== envoye) { envoye = texte; salle.presence({ r: 'h', s }).catch(() => {}); garder('hote', { H, J: { ...J, hs: null } }); }
-  if (S.v === 'jeu') { dessiner(); envoiAuto(s); }
+  if (texte !== envoye) { envoye = texte; salle.presence({ r: 'h', s }).catch(() => {}); garder('hote', { H, J: J && { ...J, hs: null } }); }
+  if (S.v === 'jeu' || S.v === 'tele') { dessiner(); if (J) envoiAuto(s); }
 }
 function partir() {
   if (H.pl.filter(p => !p.g).length < M.MIN_JOUEURS) return;
   H.pl = H.pl.filter(p => !p.g); H.pl.forEach(p => { p.s = p.d = 0; p.r0 = 0; });
-  H.phrases = piger(H.tot); H.qn = 0; H.bons = []; nouvelleManche();
+  H.phrases = piger(H.tot, H.cat); H.qn = 0; H.bons = []; nouvelleManche();
 }
-function piger(n) { const x = M.piger(D().phrases, n, lire('vues-' + langue) || []); garder('vues-' + langue, x.vues); return x.pigees; }
+function piger(n, cat) { const x = M.piger(M.deCategorie(D().phrases, cat), n, lire('vues-' + langue) || []); garder('vues-' + langue, x.vues); return x.pigees; }
 
 // ---------- joueur ----------
 async function joindre(code, nom, avant) {
@@ -347,15 +369,15 @@ function fermer() {
   essai++; clearInterval(horloge);
   if (salle) { if (H) salle.presence({ s: { c: H.c, ph: 'ferme', pl: [] } }).catch(() => {}); const x = salle; setTimeout(() => x.leave().catch(() => {}), R.surClaude ? 400 : 0); }
   if (H) garder('hote', null); else if (J) garder('joueur', null);
-  salle = H = J = null; pairs = []; actif('');
+  salle = H = HE = J = null; pairs = []; actif('');
 }
 let verrou = null;
 async function eveil() { try { if (navigator.wakeLock && document.visibilityState === 'visible' && !verrou) { verrou = await navigator.wakeLock.request('screen'); verrou.addEventListener('release', () => { verrou = null; }); } } catch { verrou = null; } }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && (H || J || L)) eveil(); });
 
 // ---------- un seul cell ----------
-function commencerUn(gang, n) {
-  L = { pl: gang.map(n => ({ n, s: 0, d: 0 })), ph_: piger(n), i: 0, tour: 0, etape: 'ecrit', ph: 'lire', rep: {}, votes: {}, choix: [], bons: [] };
+function commencerUn(gang, n, cat = 'a') {
+  L = { cat, pl: gang.map(n => ({ n, s: 0, d: 0 })), ph_: piger(n, cat), i: 0, tour: 0, etape: 'ecrit', ph: 'lire', rep: {}, votes: {}, choix: [], bons: [] };
   actif('u'); montrerUn('lire'); eveil();
 }
 function montrerUn(ph) { L.ph = ph; garder('un', L); S.v = 'un'; S.err = ''; S.sur = false; dessiner(); }
@@ -378,10 +400,12 @@ const GESTES = {
   langue(i, v) { langue = v; garder('langue', v); aller('accueil'); },
   f_creer() { aller('creer', { nom: S.nom ?? lire('nom') ?? '' }); },
   f_joindre() { aller('joindre', { nom: S.nom ?? lire('nom') ?? '', code: S.code || '' }); },
-  f_un() { aller('noms', { gang: S.gang || lire('gang') || ['', '', ''] }); },
+  f_un() { aller('noms', { gang: S.gang || lire('gang') || ['', ''] }); },
+  f_tele() { ouvrir(null, null, true); },
   ajouter() { S.gang = lireGang().concat(''); S.err = ''; dessiner(); app.querySelector('#n-j' + (S.gang.length - 1))?.focus(); },
   retirer(i) { S.gang = lireGang(); S.gang.splice(i, 1); dessiner(); },
   long_un(i) { S.gang = lireGang(); S.long = i; dessiner(); },
+  cat_un(i, v) { S.gang = lireGang(); S.cat = v; dessiner(); },
   reprise_h() { const x = lire('hote', REPRISE); x ? ouvrir(null, x) : aller('accueil'); },
   reprise_j() { const x = lire('joueur', REPRISE); x ? joindre(x.code, x.nom, x) : aller('accueil'); },
   reprise_u() { L = lire('un', REPRISE); if (!L) return aller('accueil'); actif('u'); montrerUn(L.ph); eveil(); },
@@ -394,6 +418,7 @@ const GESTES = {
     try { if (navigator.share) await navigator.share({ title: brut('titre'), text, url }); else { await navigator.clipboard.writeText(text + ' ' + url); S.copie = true; dessiner(); setTimeout(() => { S.copie = false; if (H?.ph === 'salon') dessiner(); }, 2500); } } catch {}
   },
   h_long(i) { H.tot = i; pousser(); },
+  h_cat(i, v) { H.cat = S.cat = v; pousser(); },
   h_partir: partir,
   h_passer() { if (H.ph === 'ecrit' && H.t > 2) { H.t = 2; pousser(); } else suite(); },
   h_encore() { H.ph = 'salon'; H.pl = H.pl.filter(p => !p.g); H.pl.forEach(p => { p.s = p.d = 0; }); pousser(); },
@@ -406,7 +431,7 @@ const GESTES = {
   un_moi() { montrerUn(L.etape); },
   un_suite() { if (L.st < L.sn - 1) return etapeUn(); L.pl.forEach(p => { p.s += p.d; }); noter(L.bons, L.tout, L.ph_[L.i].p); L.best = meilleure(L.tout); montrerUn('points'); },
   un_phrase() { if (L.i + 1 < L.ph_.length) { L.i++; montrerUn('lire'); } else { L.bons = L.bons.sort((a, b) => b.v - a.v).slice(0, 5); montrerUn('fin'); } },
-  un_encore() { commencerUn(L.pl.map(p => p.n), L.ph_.length); },
+  un_encore() { commencerUn(L.pl.map(p => p.n), L.ph_.length, L.cat); },
   un_quitter() { L = null; garder('un', null); actif(''); aller('accueil'); }
 };
 app.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) GESTES[b.dataset.a]?.(+b.dataset.i, b.dataset.i); });
@@ -424,8 +449,8 @@ app.addEventListener('submit', e => {
   }
   if (e.target.id === 'f-noms') {
     S.gang = lireGang(); const g = S.gang.map(n => n.trim()).filter(M.norm);
-    if (g.length < M.MIN_JOUEURS) return rate('e_trois'); if (new Set(g.map(M.norm)).size < g.length) return rate('e_double');
-    garder('gang', g); commencerUn(g, S.long || 7);
+    if (g.length < M.MIN_JOUEURS) return rate('e_deux'); if (new Set(g.map(M.norm)).size < g.length) return rate('e_double');
+    garder('gang', g); commencerUn(g, S.long || 7, S.cat);
   }
   if (e.target.id === 'f-rep') {
     const x = v('#n-rep'); if (!x) return rate('e_vide');

@@ -1,9 +1,15 @@
 # Niaiseries
 
-Jeu de party en français québécois, 3 à 10 joueurs. Chacun complète une phrase absurde sur son cell, puis tout le monde vote pour la réponse la plus drôle. Deuxième jeu de Folleries, après Menteries.
+Jeu de party en français québécois, 2 à 10 joueurs. Chacun complète une phrase absurde sur son cell, puis tout le monde vote pour la réponse la plus drôle. Deuxième jeu de Folleries, après Menteries.
 
-- **Un cell par personne** : un joueur ouvre la partie (son cell la tient et il joue aussi), les autres entrent avec le code ou le code QR.
-- **Un seul cell** : on se le passe.
+Mêmes modes, mêmes mots et même ordre que Menteries (règle de JS : garder ça pareil dans tous les jeux de Folleries) :
+
+- **Un seul téléphone** : on se le passe.
+- **Écran télé + cells** : l'écran principal crée la partie, affiche le code et le code QR, et joue pas.
+- **Tout sur les cells** : un joueur ouvre la partie (son cell la tient et il joue aussi), les autres entrent avec le code ou le code QR.
+- **Rejoindre avec un code**.
+
+Catégories : **Entre adultes** (par défaut) et **P'tits tannants** (8 à 12 ans). Dans `langues/`, `c:'b'` va dans les deux et `c:'k'` seulement chez les enfants.
 
 ## Règles choisies
 
@@ -24,4 +30,4 @@ Sur le site public, les noms et les réponses passent par des serveurs de messag
 
 ## Tests
 
-`NODE_PATH=<dossier avec jsdom, aedes et ws> node tests/moteur.test.js`, `tests/claude.test.js` et `tests/partie.test.js [scénario]` (parties complètes simulées, un processus par cell).
+`NODE_PATH=<dossier avec jsdom, aedes, ws et jsqr> node tests/moteur.test.js`, `tests/claude.test.js` et `tests/partie.test.js [scénario]` (parties complètes simulées, un processus par cell).

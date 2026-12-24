@@ -1,5 +1,5 @@
 /* Banc d'essai : de vrais relais MQTT locaux, et un processus par cell (jsdom), qu'on peut geler comme un cell en veille.
-   Dépendances (hors du jeu) : NODE_PATH vers un dossier avec jsdom, aedes et ws. */
+   Dépendances (hors du jeu) : NODE_PATH vers un dossier avec jsdom, aedes, ws et jsqr. */
 const { fork } = require('child_process'), http = require('http'), fs = require('fs'), path = require('path');
 const RACINE = path.join(__dirname, '..');
 const dors = ms => new Promise(r => setTimeout(r, ms));

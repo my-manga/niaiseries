@@ -44,7 +44,9 @@ max-width:none;padding:14px max(16px,calc(50vw - 270px)) 36px;overflow-x:clip}
 .n-long{border:0;margin:16px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 .n-long legend{float:left;width:100%}
 .n-long .n-btn{flex:1 1 76px;margin-top:0;padding:8px 6px;font-size:15px}
-.n-surfond{margin-bottom:18px}
+.n-long p{flex:1 1 100%;font-size:15px}
+div.n-surfond{height:18px}.n-long.n-surfond{margin-bottom:18px}
+a.n-btn{text-align:center;text-decoration:none}
 .n-joueur{display:flex;gap:8px;margin-top:10px}
 .n-carte .n-x{flex:0 0 56px;margin:0;padding:0;font-size:26px}
 .nia details ol{padding-left:22px;margin:12px 0}.nia details li{margin:6px 0}
@@ -86,8 +88,8 @@ button.n-bulle{min-height:60px;cursor:pointer;touch-action:manipulation}
 .n-puces{display:flex;flex-wrap:wrap;gap:8px;list-style:none;justify-content:center}
 .n-puces li{background:var(--fluo);color:var(--noir);font-weight:900;border-radius:10px;padding:8px 12px 5px;overflow-wrap:anywhere}
 .n-puces .n-absent{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
-.n-inviter{display:flex;gap:14px;align-items:center}
-#n-qr{flex:0 0 136px;background:#fff;padding:9px;border-radius:12px;line-height:0}#n-qr svg{width:118px;height:118px}
+.n-inviter{text-align:center}
+#n-qr{width:230px;margin:0 auto 12px;background:#fff;padding:14px;border-radius:14px;border:3px solid var(--noir)}#n-qr svg{display:block;width:100%;height:auto}
 .n-inviter p{overflow-wrap:anywhere}
 .n-geant{font-size:46px;overflow-wrap:anywhere;color:var(--fluo)}
 .nia .n-codegros{color:var(--noir);background:var(--fluo);border-radius:12px;text-align:center;padding:12px 6px 9px;margin-top:14px;font-size:32px;letter-spacing:1px}
@@ -99,7 +101,15 @@ button.n-bulle{min-height:60px;cursor:pointer;touch-action:manipulation}
 .n-tableau .n-moi{box-shadow:inset 0 0 0 3px var(--cone)}
 .n-rang{flex:0 0 1.5em;font-size:20px}.n-nom{flex:1;overflow-wrap:anywhere}.n-tot{white-space:nowrap;font-variant-numeric:tabular-nums}
 .n-sur{border:4px solid var(--cone)}
+/* l'écran télé */
+.n-puces .n-pasfait{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor;opacity:.8}
+.nia.n-tele{padding:22px max(24px,calc(50vw - 520px)) 40px;font-size:20px}
+.n-tele .n-pancarte p{font-size:clamp(25px,3.6vw,46px);padding:.8em .6em .7em}
+.n-tele .n-h2,.n-tele .n-minut,.n-tele .n-etiq{font-size:clamp(21px,2.4vw,30px)}
+.n-tele .n-rep{font-size:clamp(21px,2.4vw,30px)}.n-tele .n-puces li{font-size:clamp(18px,2vw,24px)}
+.n-tele .n-codegros{font-size:clamp(34px,5vw,60px)}.n-tele #n-qr{flex:none;width:clamp(200px,19vw,330px);margin-bottom:0}
+@media (min-width:860px){.n-deux{display:grid;grid-template-columns:1fr 1.2fr;gap:36px;align-items:start}.n-deux .n-raton{width:100%;max-width:360px}.n-tele .n-inviter{display:flex;gap:22px;align-items:center;text-align:left}.n-tele .n-reglages{display:grid;grid-template-columns:1fr 1fr;gap:18px}.n-tele .n-bulles{grid-template-columns:1fr 1fr}}
 @keyframes n-pop{0%{transform:scale(.7) rotate(-3deg);opacity:0}70%{transform:scale(1.04) rotate(1deg)}100%{transform:none;opacity:1}}
 .n-pop{animation:n-pop .42s ease-out}
-@media (max-width:360px){.n-inviter{flex-direction:column}.n-pancarte p{font-size:21px}}
+@media (max-width:360px){.n-pancarte p{font-size:21px}}
 @media (prefers-reduced-motion:reduce){.n-pop{animation:none}.n-barre i{transition:none}}

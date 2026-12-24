@@ -2,6 +2,13 @@
 const { relais, site, Cell, dors, jusqua, partieFinie } = require('./banc.js'), assert = require('assert');
 const gang = async (n, url, ports) => { const c = Array.from({ length: n }, (_, i) => new Cell(['Alpha', 'Bravo', 'Charlie', 'Delta', 'Écho', 'Foxtrot', 'Golf', 'Hôtel', 'India', 'Juliette'][i], url, ports)); await Promise.all(c.map(x => x.pret)); const code = await c[0].creer(); await Promise.all(c.slice(1).map(x => x.joindre(code))); await jusqua(() => c[0].voit(n + ' joueurs')); return [c, code]; };
 const etatHote = c => c.js(`JSON.parse(localStorage.getItem('niaiseries-hote')).v.H`);
+// Lit vraiment le code QR affiché (dépendance de test : jsqr).
+async function lireQR(c) {
+  const svg = await c.js(`document.querySelector('#n-qr svg')?.outerHTML||''`); assert(svg, 'pas de code QR');
+  const n = +/viewBox="0 0 (\d+)/.exec(svg)[1], m = 16, w = n + 2 * m, d = new Uint8ClampedArray(w * w * 4).fill(255);
+  for (const [, x, y, l, h] of svg.matchAll(/M(\d+),(\d+)l(\d+),0 0,(\d+)/g)) for (let j = +y; j < +y + +h; j++) for (let i = +x; i < +x + +l; i++) d.fill(0, ((j + m) * w + i + m) * 4, ((j + m) * w + i + m) * 4 + 3);
+  return require('jsqr')(d, w, w)?.data;
+}
 const S = {
 async trois(url, r) {   // 3 joueurs, 4 phrases, votes vérifiés, puis on rejoue
   const [c] = await gang(3, url, r.ports); await c[0].tap('h_long', 4); await c[0].tap('h_partir');
@@ -57,8 +64,33 @@ async panne(url, r) {   // un relais tombe en pleine partie, un autre a jamais r
   const [c] = await gang(3, url, [r.ports[0], r.ports[1], 'ws://127.0.0.1:9/mqtt']); await c[0].tap('h_long', 4); await c[0].tap('h_partir');
   const n = await partieFinie(c, { manche: async i => { if (i === 2) r.couper(0); } }); assert.equal(n, 4); return 'partie finie avec un seul relais sur trois';
 },
+async modes(url, r) {    // les quatre mêmes choix que Menteries, et un code QR qui mène à la partie
+  const c = new Cell('Un', url, r.ports); await c.pret;
+  assert.deepEqual(await c.js(`[...document.querySelectorAll('.n-pile [data-a]')].map(b=>b.textContent)`), ['Jouer sur un seul téléphone', 'Créer une partie (écran télé)', 'Créer une partie, tout le monde sur son cell', 'Rejoindre avec un code']);
+  const code = await c.creer(), lu = await lireQR(c); assert.equal(lu, url + '?c=' + code);
+  const d = new Cell('Deux', lu, r.ports); await d.pret; assert.equal(await d.js(`document.querySelector('#n-code').value`), code); await d.remplir({ 'n-nom': 'Deux' }, 'f-joindre');
+  await jusqua(() => c.voit('2 joueurs')); await c.tap('h_cat', 'k'); await jusqua(() => d.voit('P’tits tannants')); await c.tap('h_long', 4); await c.tap('h_partir');
+  const n = await partieFinie([c, d]); assert.equal(n, 4); const H = await etatHote(c); assert(H.phrases.every(p => p.c), 'phrase pour adultes chez les enfants'); return 'partie à 2 par code QR, P’tits tannants';
+},
+async tele(url, r) {     // l'écran télé tient la partie sans jouer; il est rechargé en plein vote
+  let T = new Cell('Télé', url, r.ports); await T.pret; await T.tap('f_tele'); await jusqua(() => T.voit('Fais embarquer')); assert(await T.voit('0 joueur')); assert(await T.js(`document.querySelector('[data-a=h_partir]').disabled`));
+  const lu = await lireQR(T), c = ['Alpha', 'Bravo', 'Charlie'].map(n => new Cell(n, lu, r.ports)); for (const x of c) { await x.pret; await x.remplir({ 'n-nom': x.nom }, 'f-joindre'); }
+  await jusqua(() => T.voit('3 joueurs')); await T.tap('h_long', 4); await T.tap('h_partir');
+  for (let i = 1; i <= 4; i++) {
+    await jusqua(() => T.voit(`Phrase ${i} de 4`)); assert(await T.voit('Écrivez votre niaiserie')); assert(!(await T.js(`!!document.querySelector('#n-rep')`)));
+    for (const x of c) { await jusqua(() => x.js(`!!document.querySelector('#n-rep')`)); await x.ecrire(x.nom + i); }
+    await jusqua(() => T.voit('Votez pour la plus drôle')); assert.equal(await T.js(`document.querySelectorAll('.n-bulle').length`), 4); assert.equal(await T.js(`document.querySelectorAll('[data-a=voter]').length`), 0); assert(!/par Alpha/.test(await T.texte()));
+    if (i === 2) { T = await T.recharge(); await jusqua(() => T.voit('Votez pour la plus drôle'), 9000, 'télé rechargée'); }
+    for (const x of c) { await jusqua(() => x.js(`!!document.querySelector('[data-a=voter]')`)); await x.voter(); }
+    await jusqua(() => T.voit('Qui a écrit ça'), 12000); while (!(await T.voit('Pointage'))) { await T.tap('h_passer').catch(() => {}); await dors(120); }
+    await jusqua(() => c[1].voit('Total :')); await T.tap('h_passer');
+  }
+  await jusqua(() => T.js(`!!document.querySelector('.n-gagnant')`)); await jusqua(() => c[2].js(`!!document.querySelector('.n-gagnant')`)); assert.equal((await etatHote(T)).pl.length, 3);
+  await T.tap('h_encore'); await jusqua(() => c[0].voit('T’es dedans')); await T.tap('sur'); await T.tap('quitter'); await jusqua(() => c[0].voit('a fermé la partie')); assert(await T.voit('Jouer sur un seul téléphone'));
+  return '3 joueurs et une télé, rechargée en plein vote';
+},
 async unseul(url, r) {  // un seul cell qu'on se passe, avec rechargement
-  let c = new Cell('Solo', url, r.ports); await c.pret; await c.tap('f_un'); await c.remplir({ 'n-j0': 'Aa', 'n-j1': 'Bb', 'n-j2': 'aa' }, 'f-noms'); assert(await c.voit('même nom'));
+  let c = new Cell('Solo', url, r.ports); await c.pret; await c.tap('f_un'); await c.tap('ajouter'); await c.remplir({ 'n-j0': 'Aa', 'n-j1': 'Bb', 'n-j2': 'aa' }, 'f-noms'); assert(await c.voit('même nom'));
   await c.remplir({ 'n-j2': 'Cc' }); await c.tap('long_un', 4); await c.js(`document.querySelector('#f-noms').requestSubmit()`);
   for (let i = 1; i <= 4; i++) {
     assert(await c.voit(`Phrase ${i} de 4`)); await c.tap('un_ecrire');

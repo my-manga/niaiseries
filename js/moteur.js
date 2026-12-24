@@ -1,6 +1,6 @@
 /* Règles de Niaiseries, sans affichage ni réseau (testable seul). */
 (() => {
-const MAX_TEXTE = 60, MIN_CHOIX = 4, MIN_JOUEURS = 3, MAX_JOUEURS = 10, POINTS = 500;
+const MAX_TEXTE = 60, MIN_CHOIX = 4, MIN_JOUEURS = 2, MAX_JOUEURS = 10, POINTS = 500;
 // Même pointage que Menteries : 500 par vote, ×1 la première moitié, ×2 la deuxième, ×3 la finale.
 const multDe = (i, tot) => i === tot ? 3 : i <= Math.ceil((tot - 1) / 2) ? 1 : 2;
 const melanger = (a, r = Math.random) => { a = a.slice(); for (let i = a.length; i > 1;) { const j = r() * i-- | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -14,10 +14,13 @@ const cle = p => { let h = 5381; for (const c of p) h = (h * 33 ^ c.codePointAt(
 function piger(phrases, n, vues = [], r = Math.random) {
   let libres = phrases.filter(x => !vues.includes(cle(x.p)));
   let gardees = vues;
-  if (libres.length < n) { libres = phrases; gardees = []; }
+  if (libres.length < n) { libres = phrases; const ici = new Set(phrases.map(x => cle(x.p))); gardees = vues.filter(k => !ici.has(k)); }
   const pigees = melanger(libres, r).slice(0, n);
   return { pigees, vues: gardees.concat(pigees.map(x => cle(x.p))) };
 }
+
+// Catégories, comme dans Menteries. c absent : entre adultes; 'b' : les deux; 'k' : P'tits tannants seulement.
+const deCategorie = (phrases, cat) => phrases.filter(x => cat === 'k' ? x.c === 'k' || x.c === 'b' : x.c !== 'k');
 
 /* reponses : {joueur: texte} -> choix [{t, by:[joueurs], m:1 si maison}]
    Le raton complète jusqu'à 4 choix : à 3 joueurs, chacun a ainsi 3 réponses entre lesquelles voter. */
@@ -43,5 +46,5 @@ function depouiller(choix, votes, mult) {
   return { delta, rv };
 }
 const gagnants = pl => { const top = Math.max(...pl.map(p => p.s)); return pl.filter(p => p.s === top).map(p => p.n); };
-self.NiaiseriesMoteur = { MAX_TEXTE, MIN_JOUEURS, MAX_JOUEURS, melanger, norm, polir, cle, multDe, piger, construire, depouiller, gagnants };
+self.NiaiseriesMoteur = { MAX_TEXTE, MIN_JOUEURS, MAX_JOUEURS, melanger, norm, polir, cle, multDe, piger, deCategorie, construire, depouiller, gagnants };
 })();
