@@ -28,4 +28,16 @@ const c5 = ['a', 'b', 'c', 'd'].map(k => ({ t: k, by: [k] })); d = M.depouiller(
 for (const [tot, m] of [[4, '1123'], [7, '1112223'], [10, '1111122223']]) assert.equal(Array.from({ length: tot }, (_, i) => M.multDe(i + 1, tot)).join(''), m);
 d = M.depouiller(c5, { a: 1, b: 0, c: 3, d: 2 }, 1); assert.equal(d.rv.filter(x => x.g).length, 4, 'égalité générale');
 assert.deepEqual(M.gagnants([{ n: 'x', s: 3 }, { n: 'y', s: 3 }, { n: 'z', s: 1 }]), ['x', 'y']);
+// correction des fautes
+(async () => {
+const fs = require('fs'), R = __dirname + '/../'; global.Orthographe = (0, eval)(fs.readFileSync(R + 'js/orthographe.js', 'utf8').replace('const Orthographe=', 'globalThis.Orthographe=') + ';globalThis.Orthographe');
+require('../js/correction.js'); const c = (x, g) => FolleriesCorrection.corriger(x, g); assert.equal(c('un elephant'), 'un elephant', 'sans dictionnaire, rien change');
+global.fetch = async f => ({ ok: true, text: async () => fs.readFileSync(R + f, 'utf8') }); assert(await FolleriesCorrection.charger());
+for (const [a, b] of [['un elephant dans la cusine', 'un éléphant dans la cuisine'], ['mes trois ami', 'mes trois amis'], ['un crokodile en pijama', 'un crocodile en pyjama'], ['ma belle-mere', 'ma belle-mère'], ['les cheval', 'les chevaux'], ['une peirre', 'une pierre']]) assert.equal(c(a), b);
+for (const x of L.phrases.flatMap(x => x.m)) assert.equal(c(M.polir(x)), M.polir(x), 'réponse du raton changée');
+for (const x of ['mononcle kevin', 'matante Ginette', 'câlisse', 'viarge', 'de la marde', 'un niochon', 'un orignalopithèque', 'un bizounomètre', 'noooon', 'what the fuck', 'une game de hockey', 'un hot dog', 'pantoute', 'faque', 'chus tanné', 'deux mille piasses', 'une joke plate', 'laval', 'fortnite', '😂😂']) assert.equal(c(x), x);
+assert.equal(c('la face a zebulon'), c('la face a zebulon', ['Zébulon'])); assert.equal(c('un guitarre', ['Guitarre']), 'un guitarre', 'nom de la gang protégé');
+assert.equal(M.construire(q, { a: 'un elephant', b: 'Un éléphant' }, c).find(x => x.by.length === 2).t, 'un éléphant');
+console.log('correction : OK');
+})().catch(e => { console.log('RATÉ', e.message); process.exit(1); });
 console.log('moteur : OK,', L.phrases.length, 'phrases :', A.length, 'adultes,', K.length, 'P’tits tannants');

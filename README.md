@@ -23,8 +23,9 @@ Catégories : **Entre adultes** (par défaut) et **P'tits tannants** (8 à 12 an
 - `langues/fr-CA.js` : tous les textes et les phrases. Autre langue : copier, traduire, changer la clé, ajouter une ligne `<script>` dans `index.html`. Le choix de langue apparaît tout seul.
 - `js/reseau.js` : connexion entre les cells, réutilisable par les autres jeux (`FolleriesReseau.joindre(jeu, code, role)`).
 - `js/moteur.js` : règles, sans affichage. `js/niaiseries.js` : écrans et déroulement, `Niaiseries.monter(element, { langue, quitter })`.
+- `js/orthographe.js` et `lib/fr-mots-v1.txt` : le correcteur de Menteries, copiés tels quels. `js/correction.js` l'appelle avec prudence (dans le doute, on touche à rien) et ajoute `lib/mots-blagues-v1.txt` : joual, sacres doux, prénoms, villes, marques et anglais courant à laisser tranquilles. Un mot corrigé à tort? L'ajouter dans ce fichier. Sans dictionnaire, le jeu marche pareil, sans correction.
 - `style.css` : tout est sous `.nia`.
-- `lib/` : MQTT.js 5.17.0 (MIT) et qrcode-generator 1.4.4 (MIT).
+- `lib/` : MQTT.js 5.17.0 (MIT), qrcode-generator 1.4.4 (MIT) et la liste de mots `fr-mots-v1.txt` (CC BY-SA 4.0, tirée de FrequencyWords de Hermit Dave et de dictionary-fr, voir `lib/fr-mots-v1.LICENSE.txt`).
 
 Sur le site public, les noms et les réponses passent par des serveurs de messages publics et gratuits (Eclipse, HiveMQ, EMQX); le jeu n'y laisse rien d'enregistré. Sur une page Claude, la connexion passe par la page elle-même.
 

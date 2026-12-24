@@ -23,10 +23,11 @@ function piger(phrases, n, vues = [], r = Math.random) {
 const deCategorie = (phrases, cat) => phrases.filter(x => cat === 'k' ? x.c === 'k' || x.c === 'b' : x.c !== 'k');
 
 /* reponses : {joueur: texte} -> choix [{t, by:[joueurs], m:1 si maison}]
-   Le raton complète jusqu'à 4 choix : à 3 joueurs, chacun a ainsi 3 réponses entre lesquelles voter. */
-function construire(phrase, reponses, r = Math.random) {
+   Le raton complète jusqu'à 4 choix : à 3 joueurs, chacun a ainsi 3 réponses entre lesquelles voter.
+   Les fautes sont corrigées avant la fusion : « elephant » et « éléphant », c'est la même réponse. */
+function construire(phrase, reponses, corriger = x => x, r = Math.random) {
   const g = new Map();
-  for (const [k, t] of Object.entries(reponses)) { const n = norm(t) || String(t).trim(); if (!n) continue; if (!g.has(n)) g.set(n, { t: polir(t), by: [] }); g.get(n).by.push(k); }
+  for (const [k, brut] of Object.entries(reponses)) { const t = corriger(brut), n = norm(t) || String(t).trim(); if (!n) continue; if (!g.has(n)) g.set(n, { t: polir(t), by: [] }); g.get(n).by.push(k); }
   const choix = [...g.values()];
   if (!choix.length) return [];
   for (const m of melanger(phrase.m, r)) { if (choix.length >= MIN_CHOIX) break; if (!g.has(norm(m))) choix.push({ t: polir(m), by: [], m: 1 }); }

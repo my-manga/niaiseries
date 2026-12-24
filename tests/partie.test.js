@@ -9,6 +9,17 @@ async function lireQR(c) {
   for (const [, x, y, l, h] of svg.matchAll(/M(\d+),(\d+)l(\d+),0 0,(\d+)/g)) for (let j = +y; j < +y + +h; j++) for (let i = +x; i < +x + +l; i++) d.fill(0, ((j + m) * w + i + m) * 4, ((j + m) * w + i + m) * 4 + 3);
   return require('jsqr')(d, w, w)?.data;
 }
+async function vide(x, ou) { await jusqua(() => x.js(`!!document.querySelector('#n-rep')`), 12000, x.nom + ' écrit, ' + ou); const v = await x.js(`document.querySelector('#n-rep').value`); assert.equal(v, '', `${x.nom}, ${ou} : la case contient encore « ${v} »`); }
+async function partieVide(tient, js, ou) {
+  await tient.tap('h_long', 4); await tient.tap('h_partir');
+  for (let i = 1; i <= 4; i++) {
+    await jusqua(() => tient.voit(`Phrase ${i} de 4`)); for (const x of js) await vide(x, ou + ', phrase ' + i);
+    for (const x of js) await x.ecrire(`${x.nom} ${ou} ${i}`);
+    for (const x of js) { await jusqua(() => x.js(`!!document.querySelector('[data-a=voter]')`)); assert(!(await x.js(`!!document.querySelector('.n-bulle.n-sel')`)), 'ancien vote encore là'); await x.voter(); }
+    await jusqua(() => tient.voit('Qui a écrit ça'), 12000); while (!(await tient.js(`!!document.querySelector('.n-tableau')`))) { await tient.tap('h_passer').catch(() => {}); await dors(100); } await tient.tap('h_passer');
+  }
+  await jusqua(() => tient.js(`!!document.querySelector('.n-gagnant')`));
+}
 const S = {
 async trois(url, r) {   // 3 joueurs, 4 phrases, votes vérifiés, puis on rejoue
   const [c] = await gang(3, url, r.ports); await c[0].tap('h_long', 4); await c[0].tap('h_partir');
@@ -88,6 +99,53 @@ async tele(url, r) {     // l'écran télé tient la partie sans jouer; il est r
   await jusqua(() => T.js(`!!document.querySelector('.n-gagnant')`)); await jusqua(() => c[2].js(`!!document.querySelector('.n-gagnant')`)); assert.equal((await etatHote(T)).pl.length, 3);
   await T.tap('h_encore'); await jusqua(() => c[0].voit('T’es dedans')); await T.tap('sur'); await T.tap('quitter'); await jusqua(() => c[0].voit('a fermé la partie')); assert(await T.voit('Jouer sur un seul téléphone'));
   return '3 joueurs et une télé, rechargée en plein vote';
+},
+// Deux parties de suite dans chaque mode : la case est toujours vide au début d'une phrase.
+async rejouer(url, r) { // chacun son cell : même gang, avec rechargement d'un joueur entre les deux
+  const [c] = await gang(2, url, r.ports); await partieVide(c[0], c, 'partie 1');
+  c[1] = await c[1].recharge(); await jusqua(() => c[1].js(`!!document.querySelector('.n-gagnant')`)); await c[0].tap('h_encore'); await jusqua(() => c[1].voit('T’es dedans')); await partieVide(c[0], c, 'même gang');
+  return 'même gang, cases toujours vides';
+},
+async nouvelle(url, r) { // chacun son cell : partie fermée, puis une nouvelle avec un nouveau code
+  const [c] = await gang(2, url, r.ports); await partieVide(c[0], c, 'partie 1');
+  await c[0].tap('sur'); await c[0].tap('quitter'); await jusqua(() => c[1].voit('a fermé la partie')); await c[1].tap('accueil'); const code = await c[0].creer(); await c[1].joindre(code); await jusqua(() => c[0].voit('2 joueurs')); await partieVide(c[0], c, 'nouvelle partie');
+  return 'nouveau code, cases toujours vides';
+},
+async teledeux(url, r) { // écran télé, même gang
+  const T = new Cell('Télé', url, r.ports); await T.pret; await T.tap('f_tele'); await jusqua(() => T.voit('Fais embarquer')); const code = await T.js(`document.querySelector('.n-codegros').textContent`), c = ['Alpha', 'Bravo'].map(n => new Cell(n, url, r.ports));
+  for (const x of c) await x.joindre(code); await jusqua(() => T.voit('2 joueurs')); await partieVide(T, c, 'télé 1'); await T.tap('h_encore'); await jusqua(() => c[1].voit('T’es dedans')); await partieVide(T, c, 'télé 2');
+  return 'même gang, cases toujours vides';
+},
+async seuldeux(url, r) { // un seul téléphone : même gang, puis retour au menu et nouvelle partie
+  const u = new Cell('Solo', url, r.ports); await u.pret; await u.tap('f_un'); await u.remplir({ 'n-j0': 'Aa', 'n-j1': 'Bb' }); await u.tap('long_un', 4); await u.js(`document.querySelector('#f-noms').requestSubmit()`);
+  for (const ou of ['partie 1', 'même gang', 'nouvelle']) {
+    for (let i = 1; i <= 4; i++) { await jusqua(() => u.voit(`Phrase ${i} de 4`), 2000, ou + ' ' + i); await u.tap('un_ecrire'); for (const n of 'AB') { await u.tap('un_moi'); await vide(u, ou + ', phrase ' + i); await u.ecrire('rép ' + n + i); } for (const n of 'AB') { await u.tap('un_moi'); await u.voter(); } while (!(await u.voit('Pointage'))) await u.tap('un_suite'); await u.tap('un_phrase'); }
+    if (ou === 'partie 1') await u.tap('un_encore'); if (ou === 'même gang') { await u.tap('un_quitter'); await u.tap('f_un'); await u.js(`document.querySelector('#f-noms').requestSubmit()`); }
+  }
+  return 'trois parties, cases toujours vides';
+},
+async fautes(url, r) {   // fautes corrigées au vote, réponses pareilles fusionnées, chacun reconnaît la sienne, joual et noms laissés tranquilles
+  const [c] = await gang(4, url, r.ports); await jusqua(() => c[0].js(`Orthographe.pret()`), 9000, 'dictionnaire'); await c[0].tap('h_long', 4); await c[0].tap('h_partir');
+  const dit = ['un elephant geant', 'un éléphant géant', 'matante a pogné une débarque', 'la guitarre a delta'], voulu = ['un éléphant géant', 'un éléphant géant', 'matante a pogné une débarque', 'la guitare a delta'];
+  for (const [i, x] of c.entries()) { await jusqua(() => x.js(`!!document.querySelector('#n-rep')`)); await x.ecrire(dit[i]); }
+  for (const [i, x] of c.entries()) { await jusqua(() => x.js(`!!document.querySelector('[data-a=voter]')`)); assert.equal(await x.js(`document.querySelector('.n-tienne .n-rep').textContent`), voulu[i]); assert.equal(await x.js(`document.querySelectorAll('.n-tienne').length`), 1); }
+  assert.equal((await etatHote(c[0])).choix.filter(x => x.by.length).length, 3); return 'elephant -> éléphant, fusion, « La tienne » au bon endroit';
+},
+async sansdico(url, r) { // le dictionnaire charge pas, ou jamais : on joue pareil, dans les trois modes
+  for (const dico of ['absent', 'lent']) {
+    const u = new Cell('Solo', url, r.ports, { dico }); await u.pret; await u.tap('f_un'); await u.remplir({ 'n-j0': 'Aa', 'n-j1': 'Bb' }, 'f-noms'); await u.tap('un_ecrire'); for (const n of 'AB') { await u.tap('un_moi'); await u.ecrire('un elephant ' + n); } await u.tap('un_moi'); assert(await u.voit('un elephant A')); u.tue();
+    const h = new Cell('Hôte', url, r.ports, { dico }), j = new Cell('Joueur', url, r.ports, { dico }); await h.pret; await j.joindre(await h.creer()); await jusqua(() => h.voit('2 joueurs')); await h.tap('h_long', 4); await h.tap('h_partir');
+    for (const x of [h, j]) { await jusqua(() => x.js(`!!document.querySelector('#n-rep')`)); await x.ecrire('un elephant ' + x.nom); } for (const x of [h, j]) { await jusqua(() => x.js(`!!document.querySelector('[data-a=voter]')`)); assert((await x.js(`document.querySelector('.n-tienne').textContent`)).includes('un elephant ' + x.nom)); }
+    const T = new Cell('Télé', url, r.ports, { dico }); await T.pret; await T.tap('f_tele'); await jusqua(() => T.voit('Fais embarquer')); const c = await T.js(`document.querySelector('.n-codegros').textContent`), a = [new Cell('A', url, r.ports), new Cell('B', url, r.ports)]; for (const x of a) await x.joindre(c); await jusqua(() => T.voit('2 joueurs')); await T.tap('h_partir'); for (const x of a) { await jusqua(() => x.js(`!!document.querySelector('#n-rep')`)); await x.ecrire('réponse ' + x.nom); } await jusqua(() => T.voit('Votez pour'));
+    [h, j, T, ...a].forEach(x => x.tue());
+  }
+  return 'dictionnaire absent ou jamais arrivé : les trois modes jouables';
+},
+async autrepartie(url, r) { // un cell qui se souvient d'une vieille partie embarque dans une nouvelle qui a le même code
+  const h = new Cell('Hôte', url, r.ports); await h.pret; const code = await h.creer();
+  const vieux = { v: { code, nom: 'Bravo', g: 'vieille', k: 'abc123', my: { 1: 'vieille réponse' }, vote: { 1: 0 }, brouillon: { r: 1, t: 'vieux brouillon' } }, ts: Date.now() };
+  const b = new Cell('Bravo', url, r.ports, { l: { 'niaiseries-joueur': JSON.stringify(vieux) } }); await b.pret; await b.tap('reprise_j'); await jusqua(() => h.voit('2 joueurs')); await jusqua(() => b.voit('T’es dedans')); await dors(300);
+  await partieVide(h, [h, b], 'même code'); return 'aucune vieille réponse, la case est vide';
 },
 async unseul(url, r) {  // un seul cell qu'on se passe, avec rechargement
   let c = new Cell('Solo', url, r.ports); await c.pret; await c.tap('f_un'); await c.tap('ajouter'); await c.remplir({ 'n-j0': 'Aa', 'n-j1': 'Bb', 'n-j2': 'aa' }, 'f-noms'); assert(await c.voit('même nom'));

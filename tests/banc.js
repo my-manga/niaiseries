@@ -59,7 +59,8 @@ function cell() {
       if (m.t === 'init') {
         const vc = new VirtualConsole(); vc.on('jsdomError', e => { if (!/Not implemented|Could not load/.test(e.message)) console.log('ERREUR PAGE', e.message, e.cause?.stack || ''); }); vc.on('error', (...a) => console.log('console.error', ...a));
         const d = await JSDOM.fromURL(m.x.url, { runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, virtualConsole: vc, beforeParse(x) {
-          x.FOLLERIES_RELAIS = m.x.ports; x.TextEncoder = TextEncoder; x.TextDecoder = TextDecoder; x.scrollTo = () => {};
+          x.FOLLERIES_RELAIS = m.x.ports; const dico = m.x.memoire?.dico;   // jsdom a pas fetch : on le prête, sauf dictionnaire « absent » ou « lent »
+          x.fetch = f => dico === 'absent' ? Promise.reject(new Error('404')) : dico === 'lent' ? new Promise(() => {}) : fetch(new URL(f, m.x.url)); x.TextEncoder = TextEncoder; x.TextDecoder = TextDecoder; x.scrollTo = () => {};
           x.addEventListener('unhandledrejection', e => console.log('REJET', e.reason));
           for (const [k, s] of [['l', 'localStorage'], ['s', 'sessionStorage']]) for (const [a, b] of Object.entries(m.x.memoire?.[k] || {})) x[s].setItem(a, b);
         } }); w = d.window;

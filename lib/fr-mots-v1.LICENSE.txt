@@ -1,0 +1,4 @@
+fr-mots-v1.txt : liste de mots français classés par fréquence.
+Tirée de FrequencyWords (Hermit Dave, https://github.com/hermitdave/FrequencyWords, données sous licence CC BY-SA 4.0),
+filtrée avec le dictionnaire français dictionary-fr (Hunspell/Grammalecte, MPL-2.0), plus une centaine de mots québécois.
+Cette liste est distribuée sous licence CC BY-SA 4.0.
