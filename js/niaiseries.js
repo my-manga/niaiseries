@@ -141,7 +141,7 @@ const pancarte = (q, rep) => {
   return `<div class="n-pancarte"><p>${esc(a)}${rep === undefined ? '<span class="n-trou" aria-label="…"></span>' : `<mark>${esc(rep)}</mark>`}${esc(b)}</p></div>`;
 };
 const puces = pl => `<ul class="n-puces">${pl.map(p => `<li class="${p.g ? 'n-absent' : ''}">${esc(p.n)}</li>`).join('')}</ul>`;
-const etiquette = s => `<p class="n-etiq"><span>${t('phrase_sur', { i: s.qn, n: s.tot })}</span><b class="n-m${s.m}">${t(s.m === 3 ? 'finale' : 'mult', { n: s.m })}</b></p>`;
+const etiquette = s => `<p class="n-etiq"><span>${t('phrase_sur', { i: s.qn, n: s.tot })}</span><b class="n-m${+s.m || 1}">${t(s.m === 3 ? 'finale' : 'mult', { n: s.m })}</b></p>`;
 const minuterie = () => `<div class="n-minut"><div class="n-barre"><i id="n-barre"></i></div><span data-l="t"></span></div>`;
 const choixLongueur = (a, v) => `<fieldset class="n-long"><legend>${t('longueur')}</legend>${LONGUEURS.map(n => `<button type="button" class="n-btn n-petit ${v === n ? 'n-sel' : 'n-pale'}" aria-pressed="${v === n}" data-a="${a}" data-i="${n}">${t('phrases_n', { n })}</button>`).join('')}</fieldset>`;
 

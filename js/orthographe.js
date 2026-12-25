@@ -1,6 +1,7 @@
 // orthographe.js : petit correcteur français, sur l'appareil, sans Internet ni service externe.
 // Corrige les accents (elephant -> éléphant), une faute de frappe (girafle -> girafe),
 // parfois deux sur les longs mots, pis le pluriel simple après les, des, mes, deux… (les chat -> les chats).
+// « Les » devant un verbe reste un pronom : « je les mange », « ma sœur les aime ». Dans le doute, on touche à rien.
 // Laisse tels quels : les mots qu'il connaît, les noms propres (majuscule), les mots inventés sans voisin proche.
 //
 // Pour le brancher dans un autre jeu :
@@ -22,7 +23,7 @@ const Orthographe=(()=>{
     const l=txt.split(/\r?\n/);MOTS=new Set();RANG=new Map();SANS=new Map();
     l.forEach((w,i)=>{w=w.trim();if(!w||MOTS.has(w))return;MOTS.add(w);RANG.set(w,i);const k=desac(w);if(!SANS.has(k))SANS.set(k,w)});
     pret=true;
-    setTimeout(()=>{try{deux('')}catch(e){}},1500); // prépare l'index des deux fautes en arrière-plan
+    const bout=()=>{try{indexer(2500)}catch(e){return}if(!DEL.fini)setTimeout(bout,30)};setTimeout(bout,1500); // prépare l'index des deux fautes en arrière-plan
   }
   function charger(src){
     if(pret)return Promise.resolve(true);if(attente)return attente;
@@ -68,8 +69,15 @@ const Orthographe=(()=>{
   function dist(a,b){const d=[];for(let i=0;i<=a.length;i++){d[i]=[i];for(let j=1;j<=b.length;j++)d[i][j]=i?0:j}
     for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++){const c=a[i-1]===b[j-1]?0:1;d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+c);if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1)}
     return d[a.length][b.length]}
+  let LISTE=null,POS=0;
+  function indexer(n){ // construit l'index par petits bouts pour pas geler l'écran
+    if(!DEL){DEL=new Map();LISTE=[...MOTS].slice(0,40000);POS=0}
+    const fin=Math.min(LISTE.length,POS+n);
+    for(;POS<fin;POS++){const w=LISTE[POS];if(w.length<6||JAMAIS.has(w))continue;const kw=desac(w);for(const d of dels(kw)){let a=DEL.get(d);if(!a)DEL.set(d,a=[]);if(a.length<12)a.push(w)}}
+    if(POS>=LISTE.length){DEL.fini=true;LISTE=null}
+  }
   function deux(k){
-    if(!DEL){DEL=new Map();let n=0;for(const w of MOTS){if(n++>=40000)break;if(w.length<6||JAMAIS.has(w))continue;const kw=desac(w);for(const d of dels(kw)){let a=DEL.get(d);if(!a)DEL.set(d,a=[]);if(a.length<12)a.push(w)}}}
+    if(!DEL||!DEL.fini)indexer(1e9);
     let best=null,bd=3,br=1e9;
     for(const d of dels(k)){const a=DEL.get(d);if(!a)continue;for(const w of a){const x=dist(k,desac(w));const r=rang(w);if(x<bd||(x===bd&&r<br)){best=w;bd=x;br=r}}}
     return bd<=2?best:null;
@@ -84,16 +92,46 @@ const Orthographe=(()=>{
     for(const c of [low+'s',low+'x',low.replace(/al$/,'aux'),low.replace(/ail$/,'aux')])if(c!==low&&MOTS.has(c)&&!JAMAIS.has(c))return c;
     return null;
   }
+  // ---------- « les » devant un verbe ----------
+  const M=s=>new Set(s.split(' '));
+  const SUJET=M('je j tu il elle on y ça ca qui nous vous ils elles');
+  const CLIT=M('me m te t se s en ne n leur lui');                                        // « je te les donne »
+  const DET=M('le la l un une mon ma ton ta son sa ce cet cette notre votre leur les des mes tes ses ces nos vos mononcle matante');
+  const FORMES=M('prend vend met voit boit lit dit fait sait tient perd rend sent sort suit veut peut connait connaît reçoit recoit finit choisit mord tond bat attend entend répond repond comprend');
+  const AVANT=M('dans sur sous avec chez entre vers contre pour sans par et ou ni comme avant après apres derrière derriere devant tous toutes de à a que quand');
+  const enER=w=>/e$/.test(w)&&SANS.has(desac(w)+'r');                                      // mange -> manger
+  const verbePossible=w=>enER(w)||FORMES.has(w);
+  // av : les mots d'avant dans le même bout de phrase, le dernier est « les ». Vrai si le mot qui suit est sûrement conjugué.
+  function pronom(av,low){
+    const n=av.length,p=av[n-2];
+    if(!p||AVANT.has(p))return false;
+    if(SUJET.has(p)||CLIT.has(p))return true;
+    if(!verbePossible(low))return false;
+    if(DET.has(av[n-3]))return true;                                                       // « ma police les arrête »
+    return !(verbePossible(p)||/(er|ir|re|é|ez|ent|ons|ais|ait)$/.test(p));                 // « ferme les porte » : ici, c'est un article
+  }
+  // un verbe conjugué sans ses accents : achete -> achète, jamais « acheté »
+  function conjugue(low){
+    if(!enER(low))return null;
+    let l=[low],bon=null;                                                                  // chaque « e » du milieu, avec ou sans accent; le mot le plus courant gagne
+    for(let i=0;i<low.length-1;i++)if(low[i]==='e')l=l.flatMap(x=>['e','é','è','ê'].map(e=>x.slice(0,i)+e+x.slice(i+1))).slice(0,256);
+    for(const c of l)if(MOTS.has(c)&&(bon===null||rang(c)<rang(bon)))bon=c;
+    if(bon)return bon;
+    const s=SANS.get(low);return s&&!/é$/.test(s)?s:low;
+  }
   function corriger(texte){
     if(!pret||typeof texte!=='string')return texte;
     const parts=texte.split(/([A-Za-zÀ-ÖØ-öø-ÿŒœÆæ]+(?:-[A-Za-zÀ-ÖØ-öø-ÿŒœÆæ]+)*)/);
-    let vu=0,avant='';
+    let vu=0,avant='',av=[];
     for(let i=1;i<parts.length;i+=2){
       const w=parts[i],sep=parts[i-1]||'';
       let n=w;
-      const c=mot(w,vu===0);if(c)n=casse(w,c);
-      if(PLURIEL.has(avant)&&/^\s+$/.test(sep)){const p=pluriel(n);if(p)n=casse(n,p)}
-      parts[i]=n;avant=n.toLowerCase();vu++;
+      if(!/^[\s'’-]*$/.test(sep))av=[];                               // une virgule coupe la phrase
+      const low=w.toLowerCase(),les=avant==='les'&&pronom(av,low),sujet=SUJET.has(avant)&&avant!=='y';
+      const c=mot(w,vu===0),v=c&&(les||sujet)&&/é$/.test(c)&&conjugue(low);
+      if(v)n=casse(w,v);else if(c)n=casse(w,c);
+      if(!les&&PLURIEL.has(avant)&&/^\s+$/.test(sep)){const p=pluriel(n);if(p)n=casse(n,p)}
+      parts[i]=n;avant=n.toLowerCase();av.push(avant);vu++;
     }
     return parts.join('');
   }

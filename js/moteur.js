@@ -11,12 +11,11 @@ const polir = s => {
 };
 const cle = p => { let h = 5381; for (const c of p) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return h.toString(36); };
 
+// Les jamais vues d'abord, au hasard; ensuite celles qui sont sorties il y a le plus longtemps.
 function piger(phrases, n, vues = [], r = Math.random) {
-  let libres = phrases.filter(x => !vues.includes(cle(x.p)));
-  let gardees = vues;
-  if (libres.length < n) { libres = phrases; const ici = new Set(phrases.map(x => cle(x.p))); gardees = vues.filter(k => !ici.has(k)); }
-  const pigees = melanger(libres, r).slice(0, n);
-  return { pigees, vues: gardees.concat(pigees.map(x => cle(x.p))) };
+  const rang = new Map(vues.map((k, i) => [k, i])), age = x => rang.get(cle(x.p)) ?? -1;
+  const pigees = melanger(melanger(phrases, r).sort((a, b) => age(a) - age(b)).slice(0, n), r), prises = new Set(pigees.map(x => cle(x.p)));
+  return { pigees, vues: vues.filter(k => !prises.has(k)).concat([...prises]) };
 }
 
 // Catégories, comme dans Menteries. c absent : entre adultes; 'b' : les deux; 'k' : P'tits tannants seulement.
