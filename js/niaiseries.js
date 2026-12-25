@@ -8,6 +8,9 @@ const VERSION = '2026-12-25-9';   // à changer à chaque mise en ligne qui touc
 const SITE_PUBLIC = 'https://my-manga.github.io/niaiseries/';
 const FOLLERIES = 'https://my-manga.github.io/folleries/';   // la page qui mène à tous les jeux
 
+const F = self.FolleriesFinition;
+// Page gardée d'une vieille version avec des fichiers neufs (le quart d'heure après une mise en ligne) : on relit la page une fois.
+if (!F) { let deja = 1; try { deja = sessionStorage.getItem('relue'); sessionStorage.setItem('relue', '1'); } catch {} if (!deja) fetch(location.pathname, { cache: 'reload' }).then(() => location.reload(), () => {}); }
 const lire = (k, max) => { try { const v = JSON.parse(localStorage.getItem(JEU + '-' + k)); return v && (!max || Date.now() - v.ts < max) ? v.v : null; } catch { return null; } };
 const garder = (k, v) => { try { v == null ? localStorage.removeItem(JEU + '-' + k) : localStorage.setItem(JEU + '-' + k, JSON.stringify({ v, ts: Date.now() })); } catch {} };
 const actif = v => { try { if (v === undefined) return sessionStorage.getItem(JEU + '-actif'); v ? sessionStorage.setItem(JEU + '-actif', v) : sessionStorage.removeItem(JEU + '-actif'); } catch { return null; } };
@@ -16,7 +19,7 @@ const rid = () => Math.random().toString(36).slice(2, 10);
 const cleNom = n => M.norm(n) || String(n ?? '').trim();   // un nom fait seulement d'émojis est un vrai nom
 const netCode = s => String(s ?? '').normalize('NFD').toUpperCase().replace(/[^A-Z0-9]/g, '');   // « Étable 63 » : l'accent part, la lettre reste
 
-const RATON = titre => `<svg class="n-raton" viewBox="0 0 300 290" role="img" aria-label="${esc(titre)}">
+const RATON = titre => `<svg class="n-raton fx-vit" viewBox="0 0 300 290" role="img" aria-label="${esc(titre)}">
 <ellipse cx="150" cy="280" rx="112" ry="9" fill="#000" opacity=".18"/>
 <g stroke="#15191c" stroke-width="6" stroke-linejoin="round">
 <path d="M66 158c-20-30-16-62 4-66 18-3 36 14 44 34z" fill="#8d979c"/><path d="M234 158c20-30 16-62-4-66-18-3-36 14-44 34z" fill="#8d979c"/>
@@ -45,7 +48,7 @@ const brut = (k, v = {}) => {
   return s.replace(/\{(\w+)\}/g, (_, x) => typeof v[x] === 'number' ? v[x].toLocaleString(D().nombre) : v[x] ?? '');
 };
 const t = (k, v) => esc(brut(k, v));
-const nb = n => esc(n.toLocaleString(D().nombre));
+const brutNb = n => n.toLocaleString(D().nombre), nb = n => esc(brutNb(n));
 const noms = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + D().ui.et + a.at(-1);
 
 let S = { v: 'accueil' };        // écran courant et formulaires
@@ -100,6 +103,7 @@ function dessiner() {
   const phase = S.v + '|' + (S.v === 'jeu' ? (J?.hs?.ph || '') + (J?.hs?.r || '') : S.v === 'tele' ? HE.ph + HE.r : S.v === 'un' ? L.ph + L.i + L.tour : '');
   if ((S.sur === 'f' || S.sur === 'c' && !enCours()) && phase !== dernierePhase) S.sur = false;   // la question du retour à Folleries reste pas ouverte d'un écran à l'autre
   if (phase !== dernierePhase) { neufA = Date.now(); if (S.v === 'jeu') S.err = ''; }
+  const gens = S.v === 'jeu' ? J?.hs?.pl : S.v === 'tele' ? HE.pl : S.v === 'un' ? L.pl : null; if (gens?.length) F.gang(gens.map(p => p.n));
   const vue = S.v === 'jeu' ? vueJeu() : S.v === 'tele' ? vueTele(HE) : (VUES[S.v] || VUES.accueil)();
   app.classList.toggle('n-tele', S.v === 'tele');
   if (vue !== dernier) {
@@ -114,16 +118,26 @@ function dessiner() {
       if (f) app.querySelector(`[data-a="${f[0]}"]${f[1] ? `[data-i="${f[1]}"]` : ''}`)?.focus({ preventScroll: true });
       if (self.scrollY !== y) self.scrollTo?.(0, y);
     } else { self.scrollTo?.(0, 0); app.querySelector('[data-foyer]')?.focus({ preventScroll: true }); }
+    const type = genre(); F.apres(app, { neuf: phase !== dernierePhase, type, nb: brutNb });
     dernierePhase = phase;
   }
+  if (S.v === 'un') F.suivre(app, pouls(etatPouls()));
   if (S.v === 'jeu' && J?.hs) direct(J.hs); else if (S.v === 'tele') direct(HE);
 }
+// Ce que la finition commune a besoin de savoir pour les sons, les annonces et les animations.
+const GENRES = { salon: 'salon', ecrit: 'ecrire', vote: 'vote', devoile: 'montre', points: 'points', fin: 'fin' };
+const genre = () => S.v === 'un' ? GENRES[L.ph] || '' : S.v === 'jeu' || S.v === 'tele' ? GENRES[(S.v === 'jeu' ? J?.hs : HE)?.ph] || 'menu' : 'menu';
+const etatPouls = () => ({ ...L, qn: L.i + 1, tot: L.ph_.length, m: M.multDe(L.i + 1, L.ph_.length), r: L.i, t: 99, tm: 1 });
+const pouls = s => { const moi = J && s.pl.find(p => p.k === J.k), der = s.st >= s.sn - 1; return {
+  jeu: JEU + s.g, role: S.v === 'un' ? 'un' : S.v === 'tele' ? 'tele' : H ? 'hote' : 'joueur', type: genre(), ecran: [s.ph, s.r, s.st, ''].join(),
+  n: s.pl.filter(p => !p.g).length, t: s.t, tm: s.tm, m: s.m, qn: s.qn, etape: s.st, moi: !!moi, fini: !!moi?.ok,
+  gagnante: s.ph === 'devoile' && der && s.rv?.some(x => x.g && !x.m), suspense: false, double_: F.t(langue, 'double'), final_: F.t(langue, 'finale') }; };
 function direct(s) {   // ce qui bouge chaque seconde, sans redessiner
   const mettre = (k, x) => app.querySelectorAll(`[data-l="${k}"]`).forEach(e => { if (e.textContent !== x) e.textContent = x; });
   const la = s.pl.filter(p => !p.g && !p.w), faits = la.filter(p => p.ok).length;
   mettre('t', brut('reste', { n: s.t }));
   mettre('rep', brut('faites', { n: faits, total: la.length }));
-  mettre('votes', brut('votes_faits', { n: faits, total: la.length }));
+  mettre('votes', brut('votes_faits', { n: faits, total: la.length })); F.suivre(app, pouls(s));
   const b = app.querySelector('#n-barre'); if (b) b.style.width = 100 * s.t / (s.tm || 1) + '%';
 }
 // Le bouton Retour du cell : d'un formulaire, il ramène au menu; en partie, il pose la question au lieu de sortir du jeu.
@@ -146,7 +160,7 @@ const adresse = () => location.origin + location.pathname.replace(/[^/]*$/, '');
 const lienPartie = () => adresse() + '?c=' + encodeURIComponent(H.c);
 
 const btn = (a, k, cls = '', plus = '') => `<button type="button" class="n-btn ${cls}" data-a="${a}" ${plus}>${t(k)}</button>`;
-const haut = (droite = '') => `<header class="n-haut"><span class="n-marque">${t('titre')}</span>${droite}</header>`;
+const haut = (droite = '') => `<header class="n-haut"><span class="n-marque">${t('titre')}</span>${droite}${F.bouton(langue)}</header>`;
 const retour = () => btn('accueil', 'menu', 'n-petit n-clair');
 const erreur = () => S.err ? `<p class="n-err" role="alert">${t(S.err)}</p>` : '';
 const elider = (a, x) => /(^|[\s’«])(de|que)\s$/i.test(a) && /^[aeiouyàâäéèêëîïôöùûüœæ]/i.test(x) && !/^(onz|oui|yo|y[ae]|ya|ye|uhd|un[ -]?deux)/i.test(x) ? a.replace(/e\s$/, '’') : a;
@@ -154,21 +168,21 @@ const pancarte = (q, rep) => {
   let [a, b] = q.split('____'); if (rep !== undefined) a = elider(a, rep);
   return `<div class="n-pancarte"><p>${esc(a)}${rep === undefined ? '<span class="n-trou" aria-label="…"></span>' : `<mark>${esc(rep)}</mark>`}${esc(b)}</p></div>`;
 };
-const puces = pl => `<ul class="n-puces">${pl.map(p => `<li class="${p.g ? 'n-absent' : ''}">${esc(p.n)}</li>`).join('')}</ul>`;
+const puces = pl => F.puces(pl.map(p => ({ n: p.n, absent: p.g, moi: J && p.k === J.k })), 'n-puces');
 const etiquette = s => `<p class="n-etiq"><span>${t('phrase_sur', { i: s.qn, n: s.tot })}</span><b class="n-m${+s.m || 1}">${t(s.m === 3 ? 'finale' : 'mult', { n: s.m })}</b></p>`;
 const minuterie = () => `<div class="n-minut"><div class="n-barre"><i id="n-barre"></i></div><span data-l="t"></span></div>`;
 const choixLongueur = (a, v) => `<fieldset class="n-long"><legend>${t('longueur')}</legend>${LONGUEURS.map(n => `<button type="button" class="n-btn n-petit ${v === n ? 'n-sel' : 'n-pale'}" aria-pressed="${v === n}" data-a="${a}" data-i="${n}">${t('phrases_n', { n })}</button>`).join('')}</fieldset>`;
 
 const choixCategorie = (a, v = 'a') => `<fieldset class="n-long"><legend>${t('categorie')}</legend>${CATEGORIES.map(c => `<button type="button" class="n-btn n-petit ${v === c ? 'n-sel' : 'n-pale'}" aria-pressed="${v === c}" data-a="${a}" data-i="${c}">${t('cat_' + c)}</button>`).join('')}<p>${t('cat_' + v + '_texte')}</p></fieldset>`;
 
-const revele = (x, neuf) => `<li class="n-bulle ${x.g ? 'n-gagne' : ''} ${neuf ? 'n-pop' : ''}">
+const revele = (x, neuf) => `<li class="n-bulle ${x.g && x.der ? 'n-gagne' : ''} ${neuf ? 'n-pop' : ''}">
 ${x.g && x.der ? `<b class="n-ruban">${x.m ? t('maison_gagne') : t('gagnante')}</b>` : ''}
-<p class="n-rep">${esc(x.t)}</p><p class="n-par">${t('par', { noms: x.m ? D().ui.maison : noms(x.by) })}${x.pts ? ` <b class="n-pts">+${nb(x.pts)}</b>` : ''}</p>
-<p class="n-votes">${x.f.length ? t('votes_de', { noms: noms(x.f) }) : t('aucun_vote')}</p></li>`;
+<p class="n-rep">${esc(x.t)}</p><p class="n-par">${x.by.length ? F.pile(x.by) + ' ' : ''}${t('par', { noms: x.m ? D().ui.maison : noms(x.by) })}${x.pts ? ` <b class="n-pts">+${nb(x.pts)}</b>` : ''}</p>
+<p class="n-votes">${x.f.length ? `<span class="n-votes-n">${t('votes_n', { n: x.f.length })}</span> ${F.votants(x.f)}` : t('aucun_vote')}</p></li>`;
 const vueDevoile = s => { const der = s.st >= s.sn - 1; return `${etiquette(s)}${pancarte(s.q)}<h2 class="n-h2">${t('devoile')}</h2>
 <ul class="n-bulles">${s.rv.map((x, i) => ({ x: { ...x, der }, i })).reverse().map(({ x, i }) => revele(x, i >= s.nv)).join('')}</ul>`; };
 const rangs = pl => { const l = pl.slice().sort((a, b) => b.s - a.s); return l.map(p => ({ ...p, rang: l.findIndex(x => x.s === p.s) + 1 })); };
-const tableau = (pl, k, fin) => `<ol class="n-tableau">${rangs(pl).map(p => `<li class="${p.k && p.k === k ? 'n-moi' : ''} ${fin && p.rang === 1 ? 'n-premier' : ''}"><span class="n-rang">${p.rang}</span><span class="n-nom">${esc(p.n)}</span>${p.d ? `<b class="n-pts">+${nb(p.d)}</b>` : ''}<span class="n-tot">${nb(p.s)}</span></li>`).join('')}</ol>`;
+const tableau = (pl, k) => F.rangs(pl, { cls: 'n-tableau', moi: k, nb: brutNb });
 const monRang = (pl, k) => {
   const p = k && rangs(pl).find(p => p.k === k); if (!p) return `<h2>${t('pointage')}</h2>`;
   return `<h2>${!p.s ? t('pointage') : p.rang > 1 ? t('rang', { n: p.rang }) : t(rangs(pl).filter(x => x.rang === 1).length > 1 ? 'egal_tete' : 'mene')}</h2><p>${p.d ? t('gain', { n: p.d }) : t('gain_0')} ${t('total', { n: p.s })}</p>`;
@@ -177,10 +191,14 @@ const vuePoints = (s, k) => `${etiquette(s)}${s.best ? pancarte(s.q, s.best.t) +
 <section class="n-carte">${monRang(s.pl, k)}${tableau(s.pl, k)}</section>`;
 const vueFin = (s, k) => {
   const g = M.gagnants(s.pl);
-  return `<div class="n-hero">${RATON(brut('mascotte'))}<h1 class="n-gagnant">${t(g.length > 1 ? 'egalite' : 'gagne', { noms: noms(g) })}</h1></div>
-<section class="n-carte">${tableau(s.pl.map(p => ({ ...p, d: 0 })), k, true)}</section>
+  return `<div class="n-hero n-petithero">${RATON(brut('mascotte'))}<h1 class="n-gagnant fx-titre-fin">${t(g.length > 1 ? 'egalite' : 'gagne', { noms: noms(g) })}</h1></div>
+${F.podium(s.pl, { moi: k, nb: brutNb })}
 ${s.bons?.length ? `<h2 class="n-h2">${t('palmares')}</h2>${s.bons.map(b => `${pancarte(b.q, b.t)}<p class="n-legende">${t('par', { noms: noms(b.by) })} · ${t('votes_n', { n: b.v })}</p>`).join('')}` : ''}`;
 };
+
+const regles = () => `<details class="n-carte"><summary>${t('comment')}</summary><ol>${D().ui.regles.map(x => `<li>${esc(x)}</li>`).join('')}</ol></details>`;
+const COCHE = '<div class="fx-coche" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M6 17l7 7L26 9"/></svg></div>';
+const quiReste = s => { const l = s.pl.filter(p => !p.g && !p.w); return l.length > 1 ? F.puces(l.map(p => ({ n: p.n, fait: p.ok, attend: !p.ok }))) : ''; };
 
 const VUES = {
 change: () => vueChange(S.va),
@@ -192,7 +210,7 @@ ${S.err ? `<div class="n-carte">${erreur()}</div>` : ''}
 ${R.surClaude ? `<div class="n-carte"><p>${t('essai_prive')}</p><a class="n-btn" href="${SITE_PUBLIC}" target="_blank" rel="noopener">${t('b_site')}</a></div>` : ''}
 ${ap ? `<div class="n-carte n-reprise"><p>${gt(ap.c ? 'suite_code' : 'suite', { code: ap.c })}</p><button type="button" class="n-btn" data-a="g_suite">${gt('b_suite')}</button></div>` : ''}
 ${rep ? `<div class="n-carte n-reprise"><p>${rep[1]}</p>${btn(rep[0], 'b_reprendre')}</div>` : ''}
-<div class="n-pile">${btn('f_un', 'b_un')}${btn('f_tele', 'b_tele', 'n-pale')}${btn('f_creer', 'b_creer', 'n-pale')}${btn('f_joindre', 'b_joindre', 'n-pale')}${R.surClaude ? '' : `<a class="n-btn n-clair" href="${FOLLERIES}">${t('b_folleries')}</a>`}</div>
+${F.tuiles(langue, { creer: 'f_creer', joindre: 'f_joindre', tele: 'f_tele', un: 'f_un' }, { fort: 'n-btn', pale: 'n-btn n-pale' })}<div class="n-pile">${R.surClaude ? '' : `<a class="n-btn n-clair" href="${FOLLERIES}">${t('b_folleries')}</a>`}</div>
 <details class="n-carte"><summary>${t('comment')}</summary><ol>${D().ui.regles.map(x => `<li>${esc(x)}</li>`).join('')}</ol><p>${t('regles_plus')}</p><p class="n-menu">${t(R.surClaude ? 'prive' : 'relais')}</p></details>
 ${codesLangue.length > 1 ? `<fieldset class="n-long n-surfond"><legend>${t('langue')}</legend>${codesLangue.map(c => `<button type="button" class="n-btn n-petit ${c === langue ? 'n-sel' : 'n-pale'}" aria-pressed="${c === langue}" data-a="langue" data-i="${esc(c)}">${esc(LANGUES[c].nom)}</button>`).join('')}</fieldset>` : ''}
 ${options.quitter ? btn('sortir', 'quitter', 'n-clair') : ''}`;
@@ -248,9 +266,9 @@ function vueJeu() {
   if (moi.w && s.ph !== 'points' && s.ph !== 'fin') return tete + `<div class="n-hero">${RATON(brut('mascotte'))}<h2>${t(s.qn < s.tot ? 'prochaine' : 'prochaine_partie')}</h2></div>`;
   const hote = H && (s.ph === 'ecrit' || s.ph === 'vote' || s.ph === 'devoile') ? `<div class="n-hote">${btn('h_passer', 'b_passer', 'n-petit n-clair')}</div>` : '';
   switch (s.ph) {
-  case 'salon': return tete + (H ? salonHote(s) : `<div class="n-hero">${RATON(brut('mascotte'))}<h2>${t('salon_attente')}</h2><p>${t('salon_attente2')}</p><p>${t('categorie')} : <b>${t('cat_' + (s.k || 'a'))}</b></p></div>${puces(s.pl)}${enChemin(s)}`);
+  case 'salon': return tete + (H ? salonHote(s) : `<div class="n-hero">${RATON(brut('mascotte'))}<h2>${t('salon_attente')}</h2><p>${t('salon_attente2')}</p><p>${t('categorie')} : <b>${t('cat_' + (s.k || 'a'))}</b></p></div>${puces(s.pl)}${enChemin(s)}${regles()}`);
   case 'ecrit':
-    if ((moi.ok || J.my[s.r]) && J.edite !== s.r) return `${tete}${etiquette(s)}${pancarte(s.q, J.my[s.r])}${minuterie()}<section class="n-carte"><h2>${t('envoyee')}</h2><p data-l="rep"></p>${btn('modifier', 'b_changer', 'n-pale')}</section>${hote}`;
+    if ((moi.ok || J.my[s.r]) && J.edite !== s.r) return `${tete}${etiquette(s)}${pancarte(s.q, J.my[s.r])}${minuterie()}<section class="n-carte fx-envoye">${COCHE}<h2>${t('envoyee')}</h2><p data-l="rep"></p>${quiReste(s)}${btn('modifier', 'b_changer', 'n-pale')}</section>${hote}`;
     return `${tete}${etiquette(s)}${pancarte(s.q)}${minuterie()}${formulaire()}${hote}`;
   case 'vote': {
     const mien = moi.i ?? (J.my[s.r] ? s.o.findIndex(x => M.norm(x) === M.norm(M.polir(J.my[s.r]))) : -1), vote = J.vote[s.r];
@@ -266,17 +284,17 @@ function vueJeu() {
 function salonHote(s) {
   const n = s.pl.filter(p => !p.g).length, manque = M.MIN_JOUEURS - n;
   return `<section class="n-carte"><h2>${t('salon_titre')}</h2>
-${R.surClaude ? `<p>${t('salon_prive')}</p>` : `<div class="n-inviter"><div id="n-qr" role="img" aria-label="${t('qr')}"></div><p>${t('salon_qr', { site: adresse().replace(/^https?:\/\//, '') })}</p></div>`}
+${R.surClaude ? `<p>${t('salon_prive')}</p>` : `<div class="n-inviter"><div id="n-qr" role="img" aria-label="${t('qr')}"></div><p>${t('salon_qr', { site: '|' }).replace('|', F.site(adresse().replace(/^https?:\/\//, '')))}</p></div>`}
 <p class="n-geant n-codegros">${esc(H.c)}</p>${R.surClaude || H.tele ? '' : btn('inviter', S.copie ? 'copie' : 'b_inviter', 'n-pale')}</section>
 ${puces(s.pl)}${enChemin(s)}<p class="n-dit">${t('joueurs_n', { n })}. ${manque > 0 ? t('encore_n', { n: manque }) : t('salon_pret')}</p>
-<div class="n-reglages">${choixLongueur('h_long', H.tot)}${choixCategorie('h_cat', H.cat)}</div><div class="n-surfond"></div>${btn('h_partir', 'b_partir', '', manque > 0 ? 'disabled' : '')}${jeux()}
+<div class="n-reglages">${choixLongueur('h_long', H.tot)}${choixCategorie('h_cat', H.cat)}</div><div class="n-surfond"></div>${`<div class="fx-pied">${btn('h_partir', 'b_partir', '', manque > 0 ? 'disabled' : '')}</div>`}${jeux()}
 <p class="n-dit">${t(H.tele ? 'garder_tele' : 'garder_cell')}</p>`;
 }
 // L'écran télé : il tient la partie et montre tout, mais il joue pas.
 function vueTele(s) {
   const tete = haut(`<span class="n-moi-puce">${t('code_de', { code: H.c })}</span>${S.sur ? '' : btn('sur', 'quitter', 'n-petit n-clair')}`) + confirmation() + autreVersion() + seul();
   const passer = `<div class="n-hote">${btn('h_passer', 'b_passer', 'n-petit n-clair')}</div>`;
-  const gang = `<ul class="n-puces">${s.pl.map(p => `<li class="${p.g ? 'n-absent' : p.ok ? '' : 'n-pasfait'}">${esc(p.n)}${p.ok ? ' ✓' : ''}</li>`).join('')}</ul>`;
+  const gang = F.puces(s.pl.map(p => ({ n: p.n, absent: p.g, fait: p.ok, attend: !p.ok })), 'n-puces');
   switch (s.ph) {
   case 'salon': return `${tete}<div class="n-deux"><div class="n-hero">${RATON(brut('mascotte'))}<h1>${t('titre')}</h1></div><div>${salonHote(s)}</div></div>`;
   case 'ecrit': return `${tete}${etiquette(s)}${pancarte(s.q)}${minuterie()}<h2 class="n-h2">${t('tele_ecrire')}</h2>${gang}${passer}`;
@@ -536,6 +554,7 @@ const GESTES = {
 };
 const doigt = e => e.isTrusted || self.FOLLERIES_DOIGT;
 app.addEventListener('click', e => { if (H || J || L) eveil(); const b = e.target.closest('[data-a]'); if (b && doigt(e) && Date.now() - neufA < 350) return; if (b && !b.disabled) GESTES[b.dataset.a]?.(+b.dataset.i, b.dataset.i); });
+F.installer(app);
 app.addEventListener('input', e => { if (e.target.id === 'n-rep' && S.v === 'un') S.saisie = e.target.value; if (e.target.id === 'n-rep' && S.v === 'jeu' && J?.hs) { J.brouillon = { r: J.hs.r, t: e.target.value }; garderJ(); } });
 app.addEventListener('keydown', e => { if (e.target.id === 'n-rep' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.target.form.requestSubmit(); } });
 app.addEventListener('submit', e => {

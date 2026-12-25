@@ -120,3 +120,9 @@ button.n-bulle{min-height:60px;cursor:pointer;touch-action:manipulation}
 /* l'en-tête : le nom du jeu et le bouton gardent leur place, c'est le nom du joueur qui se coupe */
 .n-marque,.n-haut .n-btn{flex:none}
 .nia [aria-busy=true]{opacity:.6}
+/* finition commune : les couleurs de Niaiseries */
+.nia{--fx-accent:var(--fluo);--fx-sur-accent:var(--noir);--fx-carte:var(--carte);--fx-encre:var(--encre);--fx-creux:color-mix(in srgb,var(--encre) 8%,var(--carte));--fx-sol:var(--fond);--fx-alerte:#ffb02e;--fx-titre:"Titan One",Overpass,sans-serif}
+.n-petithero .n-raton{width:min(150px,40vw);margin-bottom:0}.nia .n-petithero{padding-bottom:6px}
+.n-votes{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:8px!important}.n-votes-n{font-weight:900}
+.n-par{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.n-gagne{outline:5px solid var(--noir)}

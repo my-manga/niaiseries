@@ -77,7 +77,7 @@ async panne(url, r) {   // un relais tombe en pleine partie, un autre a jamais r
 },
 async modes(url, r) {    // les quatre mêmes choix que Menteries, et un code QR qui mène à la partie
   const c = new Cell('Un', url, r.ports); await c.pret;
-  assert.deepEqual(await c.js(`[...document.querySelectorAll('.n-pile [data-a]')].map(b=>b.textContent)`), ['Jouer sur un seul téléphone', 'Créer une partie (écran télé)', 'Créer une partie, tout le monde sur son cell', 'Rejoindre avec un code']);
+  assert.deepEqual(await c.js(`[...document.querySelectorAll('.fx-tuile b')].map(b=>b.textContent)`), ['Créer une partie', 'Rejoindre', 'Écran télé', 'Un seul cell']);
   const code = await c.creer(), lu = await lireQR(c); assert.equal(lu, url + '?c=' + code);
   const d = new Cell('Deux', lu, r.ports); await d.pret; assert.equal(await d.js(`document.querySelector('#n-code').value`), code); await d.remplir({ 'n-nom': 'Deux' }, 'f-joindre');
   await jusqua(() => c.voit('2 joueurs')); await c.tap('h_cat', 'k'); await jusqua(() => d.voit('P’tits tannants')); await c.tap('h_long', 4); await c.tap('h_partir');
@@ -97,7 +97,7 @@ async tele(url, r) {     // l'écran télé tient la partie sans jouer; il est r
     await jusqua(() => c[1].voit('Total :')); await T.tap('h_passer');
   }
   await jusqua(() => T.js(`!!document.querySelector('.n-gagnant')`)); await jusqua(() => c[2].js(`!!document.querySelector('.n-gagnant')`)); assert.equal((await etatHote(T)).pl.length, 3);
-  await T.tap('h_encore'); await jusqua(() => c[0].voit('T’es dedans')); await T.tap('sur'); await T.tap('quitter'); await jusqua(() => c[0].voit('a fermé la partie')); assert(await T.voit('Jouer sur un seul téléphone'));
+  await T.tap('h_encore'); await jusqua(() => c[0].voit('T’es dedans')); await T.tap('sur'); await T.tap('quitter'); await jusqua(() => c[0].voit('a fermé la partie')); assert(await T.voit('Un seul cell'));
   return '3 joueurs et une télé, rechargée en plein vote';
 },
 // Deux parties de suite dans chaque mode : la case est toujours vide au début d'une phrase.

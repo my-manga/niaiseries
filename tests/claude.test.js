@@ -13,7 +13,7 @@ function page(langues = ['fr-CA']) {
   const w = new JSDOM('<main id="app"></main>', { url: 'https://exemple.test/', runScripts: 'outside-only', pretendToBeVisual: true }).window;
   w.claude = { use: async n => n === 'room' ? room : null }; w.scrollTo = () => {}; w.TextEncoder = TextEncoder;
   w.eval(lire('langues/fr-CA.js')); if (langues[1]) w.eval(`{const f=NIAISERIES_LANGUES['fr-CA'];NIAISERIES_LANGUES['en-CA']={...f,nom:'English',nombre:'en-CA',ui:{...f.ui,titre:'Sillies'},phrases:Array.from({length:12},(_,i)=>({p:'Test '+i+' ____.',m:['a','b','c']}))}}`);
-  for (const f of ['reseau', 'moteur', 'niaiseries']) w.eval(lire(`js/${f}.js`)); w.eval(`Niaiseries.monter(document.getElementById('app'))`);
+  w.eval(lire('langues/finition.fr-CA.js')); for (const f of ['finition', 'reseau', 'moteur', 'niaiseries']) w.eval(lire(`js/${f}.js`)); w.eval(`Niaiseries.monter(document.getElementById('app'))`);
   const q = s => w.document.querySelector(s);
   return { w, q, t: () => q('#app').textContent, tap: (a, i) => { const b = q(`[data-a="${a}"]${i === undefined ? '' : `[data-i="${i}"]`}`); assert(b && !b.disabled, a + ' : ' + q('#app').textContent.slice(0, 200)); b.click(); }, form: (id, o) => { for (const k in o) { q('#' + k).value = o[k]; q('#' + k).dispatchEvent(new w.Event('input', { bubbles: true })); } q('#' + id).dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); } };
 }
