@@ -4,7 +4,7 @@
 const M = self.NiaiseriesMoteur, R = self.FolleriesReseau, C = self.FolleriesCorrection || { charger() {}, corriger: x => x }, LANGUES = self.NIAISERIES_LANGUES;
 const JEU = 'niaiseries', T_ECRIRE = 90, T_VOTER = 45, T_POINTS = 25, T_ETAPE = 4, T_GAGNANTE = 7, REPRISE = 30 * 60000;
 const LONGUEURS = [4, 7, 10], CATEGORIES = ['a', 'k'];
-const VERSION = '2026-12-24-3';   // à changer à chaque mise en ligne qui touche aux échanges entre cells
+const VERSION = '2026-12-25-9';   // à changer à chaque mise en ligne qui touche aux échanges entre cells
 const SITE_PUBLIC = 'https://my-manga.github.io/niaiseries/';
 const FOLLERIES = 'https://my-manga.github.io/folleries/';   // la page qui mène à tous les jeux
 
@@ -52,11 +52,51 @@ let J = null;                    // ce joueur
 let L = null;                    // partie sur un seul cell
 let part = false, salle = null, pairs = [], horloge = null, essai = 0, envoye = '';
 
+// ---------- groupe commun : la gang passe d'un jeu à l'autre (js/groupe.js, protocole dans la page Folleries) ----------
+const G = R.surClaude || options.quitter ? null : self.FolleriesGroupe;
+const gt = (k, v) => esc(G.t(langue, k, v));
+let lien = null;   // le canal de la gang, sur les mêmes liens que la partie
+const enCours = () => H ? !['salon', 'fin'].includes(H.ph) : !!L && S.v === 'un' && L.ph !== 'fin';
+const nGang = () => H ? H.pl.filter(p => !p.g).length : S.v === 'noms' ? S.gang.filter(M.norm).length : L ? L.pl.length : 0;
+const jeux = () => !G || !(H || L || S.v === 'noms') ? '' : G.choix({ jeu: JEU, langue, P: 'n-', n: nGang(), ouvert: S.sur === 'c', un: !H });
+const enChemin = s => G && s.er?.length ? `<p class="n-dit">${gt('en_route', { noms: noms(s.er), nb: s.er.length })}</p>` : '';
+// Ce que l'hôte ajoute à ce qu'il diffuse : le numéro du groupe, et ceux qui sont pas encore arrivés du jeu d'avant.
+function marquer(s) {
+  if (!H.gr) return s; s.gr = [H.gr.id, H.gr.n];
+  const er = H.ph === 'salon' && H.att && Date.now() < H.att.fin ? H.att.l.filter(x => !H.pl.some(p => p.k === x.k)).map(x => x.n) : [];
+  if (er.length) s.er = er; return s;
+}
+function changerJeu(id) {   // id null : l'hôte passe par la page Folleries pour choisir
+  if (S.v === 'noms') S.gang = lireGang();
+  const vers = { jeu: id, cat: H ? H.cat : L ? L.cat : S.cat || 'a' };
+  if (!H) {
+    G.deposer({ ...vers, role: 'u', gang: L ? L.pl.map(p => p.n) : S.gang.map(n => n.trim()).filter(M.norm) });
+    L = null; garder('un', null); actif(''); return G.aller(id || 'folleries');
+  }
+  const n = H.gr.n + 1, moi = H.moi;
+  G.deposer({ ...vers, role: H.tele ? 't' : 'h', c: H.c, n: moi?.n, k: moi?.k, pl: H.pl.filter(p => !p.g && p.k !== moi?.k).map(p => ({ k: p.k, n: p.n })), gr: { id: H.gr.id, n } });
+  salle.presence({ r: 'h', s: { c: H.c, ph: 'ferme', pl: [], va: 1 } }).catch(() => {}); lien?.annoncer(id, n);
+  essai++; clearInterval(horloge); garder('hote', null); actif(''); part = true; salle = lien = H = HE = J = null; pairs = [];
+  aller('change', { va: 'va_hote' }); setTimeout(() => G.aller(id || 'folleries'), 1300);   // le temps que la gang l'apprenne
+}
+function suivreGang(x) {
+  G.deposer({ jeu: x.j, role: 'j', c: J.code, n: J.nom, k: J.k, gr: { id: x.g, n: x.n } });
+  const avant = salle; essai++; garder('joueur', null); actif(''); salle = lien = J = null;
+  aller('change', { va: 'va_joueur' }); avant?.leave().catch(() => {}); setTimeout(() => G.aller(x.j), 500 + Math.random() * 500);
+}
+function demarrerSuite(s) {
+  S.cat = CATEGORIES.includes(s.cat) ? s.cat : 'a'; if (s.n) S.nom = s.n;
+  if (s.role === 'u') { G.effacer(); S.gang = s.gang.slice(0, M.MAX_JOUEURS); return GESTES.f_un(); }
+  if (s.role === 'j') return joindre(s.c, s.n, { k: s.k, gr: s.gr, suite: 1 });
+  ouvrir(s.n, null, s.role === 't', s);
+}
+const vueChange = va => `<div class="n-hero">${RATON(brut('mascotte'))}<h2>${gt(va)}</h2><p>${gt(va + '2')}</p></div>`;
+
 // ---------- affichage ----------
 let dernier = '', dernierePhase = '';
 function dessiner() {
   const phase = S.v + '|' + (S.v === 'jeu' ? (J?.hs?.ph || '') + (J?.hs?.r || '') : S.v === 'tele' ? HE.ph + HE.r : S.v === 'un' ? L.ph + L.i + L.tour : '');
-  if (S.sur === 'f' && phase !== dernierePhase) S.sur = false;   // la question du retour à Folleries reste pas ouverte d'un écran à l'autre
+  if ((S.sur === 'f' || S.sur === 'c' && !enCours()) && phase !== dernierePhase) S.sur = false;   // la question du retour à Folleries reste pas ouverte d'un écran à l'autre
   const vue = S.v === 'jeu' ? vueJeu() : S.v === 'tele' ? vueTele(HE) : (VUES[S.v] || VUES.accueil)();
   app.classList.toggle('n-tele', S.v === 'tele');
   if (vue !== dernier) {
@@ -129,12 +169,14 @@ ${s.bons?.length ? `<h2 class="n-h2">${t('palmares')}</h2>${s.bons.map(b => `${p
 };
 
 const VUES = {
+change: () => vueChange(S.va),
 accueil() {
   const h = lire('hote', REPRISE), j = lire('joueur', REPRISE), u = lire('un', REPRISE);
-  const rep = h ? ['reprise_h', t('reprendre_h', { code: h.H.c })] : j ? ['reprise_j', t('reprendre_j', { code: j.code })] : u ? ['reprise_u', t('reprendre_u')] : null;
+  const ap = G?.voir(), rep = ap ? null : h ? ['reprise_h', t('reprendre_h', { code: h.H.c })] : j ? ['reprise_j', t('reprendre_j', { code: j.code })] : u ? ['reprise_u', t('reprendre_u')] : null;
   return `<div class="n-hero">${RATON(brut('mascotte'))}<h1>${t('titre')}</h1><p>${t('accroche')}</p></div><div class="n-ligne" aria-hidden="true"></div>
 ${S.err ? `<div class="n-carte">${erreur()}</div>` : ''}
 ${R.surClaude ? `<div class="n-carte"><p>${t('essai_prive')}</p><a class="n-btn" href="${SITE_PUBLIC}" target="_blank" rel="noopener">${t('b_site')}</a></div>` : ''}
+${ap ? `<div class="n-carte n-reprise"><p>${gt(ap.c ? 'suite_code' : 'suite', { code: ap.c })}</p><button type="button" class="n-btn" data-a="g_suite">${gt('b_suite')}</button></div>` : ''}
 ${rep ? `<div class="n-carte n-reprise"><p>${rep[1]}</p>${btn(rep[0], 'b_reprendre')}</div>` : ''}
 <div class="n-pile">${btn('f_un', 'b_un')}${btn('f_tele', 'b_tele', 'n-pale')}${btn('f_creer', 'b_creer', 'n-pale')}${btn('f_joindre', 'b_joindre', 'n-pale')}${R.surClaude ? '' : `<a class="n-btn n-clair" href="${FOLLERIES}">${t('b_folleries')}</a>`}</div>
 <details class="n-carte"><summary>${t('comment')}</summary><ol>${D().ui.regles.map(x => `<li>${esc(x)}</li>`).join('')}</ol><p>${t('regles_plus')}</p><p class="n-menu">${t(R.surClaude ? 'prive' : 'relais')}</p></details>
@@ -151,7 +193,7 @@ joindre: () => `${haut(retour())}<form id="f-joindre" class="n-carte"><h2>${t('j
 attente: () => `${haut(retour())}<div class="n-hero">${RATON(brut('mascotte'))}<h2>${t(S.msg, { code: S.code })}</h2></div>`,
 noms: () => `${haut(retour())}<form id="f-noms" class="n-carte"><h2>${t('qui_joue')}</h2><p>${t('un_texte')}</p>
 ${S.gang.map((n, i) => `<div class="n-joueur"><input id="n-j${i}" aria-label="${t('joueur_n', { n: i + 1 })}" placeholder="${t('joueur_n', { n: i + 1 })}" maxlength="14" autocomplete="off" value="${esc(n)}">${S.gang.length > M.MIN_JOUEURS ? `<button type="button" class="n-btn n-pale n-x" data-a="retirer" data-i="${i}" aria-label="${t('retirer')}">×</button>` : ''}</div>`).join('')}
-${S.gang.length < M.MAX_JOUEURS ? btn('ajouter', 'b_ajouter', 'n-pale') : ''}${choixLongueur('long_un', S.long || 7)}${choixCategorie('cat_un', S.cat)}${erreur()}<button class="n-btn">${t('b_go')}</button></form>`,
+${S.gang.length < M.MAX_JOUEURS ? btn('ajouter', 'b_ajouter', 'n-pale') : ''}${choixLongueur('long_un', S.long || 7)}${choixCategorie('cat_un', S.cat)}${erreur()}<button class="n-btn">${t('b_go')}</button></form>${jeux()}`,
 un() {
   const nom = L.pl[L.tour]?.n, s = { ...L, qn: L.i + 1, tot: L.ph_.length, q: L.ph_[L.i].p, m: M.multDe(L.i + 1, L.ph_.length) }, sortie = S.sur ? '' : btn('sur', 'quitter', 'n-petit n-clair');
   const tete = haut(sortie) + confirmation();
@@ -162,14 +204,14 @@ un() {
   case 'vote': return `${tete}${pancarte(s.q)}<h2 class="n-h2">${t('vote_de', { nom })}. ${t('vote_titre')}</h2>${listeVotes(L.choix.map(c => c.t), L.choix.findIndex(c => c.by.includes(String(L.tour))), -1)}`;
   case 'devoile': return `${tete}${vueDevoile(s)}${btn('un_suite', L.st < L.sn - 1 ? 'b_suivant' : 'b_points')}`;
   case 'points': return `${tete}${vuePoints(s)}${btn('un_phrase', L.i + 1 < L.ph_.length ? 'b_suivante' : 'b_finale')}`;
-  case 'fin': return `${vueFin(s)}<div class="n-pile">${btn('un_encore', 'b_rejouer')}${btn('un_quitter', 'menu', 'n-pale')}${versFolleries()}</div>`;
+  case 'fin': return `${vueFin(s)}<div class="n-pile">${btn('un_encore', 'b_rejouer')}${jeux()}${btn('un_quitter', 'menu', 'n-pale')}${versFolleries()}</div>`;
   }
 }
 };
 const formulaire = () => `<form id="f-rep" class="n-carte"><label for="n-rep">${t('ecris')}</label><textarea id="n-rep" rows="2" maxlength="${M.MAX_TEXTE}" autocomplete="off" autocapitalize="none" enterkeyhint="send" placeholder="${t('ecris_ph')}" data-foyer></textarea>${erreur()}<button class="n-btn">${t('b_envoyer')}</button></form>`;
 const listeVotes = (o, mien, vote) => `<div class="n-bulles">${o.map((x, i) => i === mien ? `<div class="n-bulle n-tienne"><span class="n-rep">${esc(x)}</span><small>${t('la_tienne')}</small></div>` : `<button type="button" class="n-bulle ${i === vote ? 'n-sel' : ''}" aria-pressed="${i === vote}" data-a="voter" data-i="${i}"><span class="n-rep">${esc(x)}</span></button>`).join('')}</div>`;
-const question = oui => `<div class="n-carte n-sur" role="alertdialog"><p>${t(H ? 'sur_h' : 'sur_j')}</p><div class="n-duo">${btn(oui, 'b_oui')}${btn('pas_sur', 'b_non', 'n-pale')}</div></div>`;
-const confirmation = () => S.sur && S.sur !== 'f' ? question('quitter') : '';
+const question = oui => `<div class="n-carte n-sur" role="alertdialog"><p>${t(H ? 'sur_h' : 'sur_j')}</p><div class="n-duo">${btn(oui, 'b_oui')}${btn('pas_sur', 'b_non', 'n-pale')}</div>${oui === 'quitter' && enCours() ? jeux() : ''}</div>`;
+const confirmation = () => S.sur === true ? question('quitter') : S.sur === 'c' && enCours() ? jeux() : '';
 // À la fin d'une partie. Sur plusieurs cells, la question se pose à la place du bouton : l'hôte qui s'en va ferme la partie de tout le monde.
 const versFolleries = () => R.surClaude ? '' : S.sur === 'f' ? question('folleries_oui') : btn('folleries', 'b_folleries', 'n-clair');
 const autreVersion = () => { const l = H.pl.filter(p => p.ov && !p.g).map(p => p.n); return l.length ? `<div class="n-carte n-sur"><p>${t('version_h', { n: l.length, noms: noms(l) })}</p></div>` : ''; };
@@ -179,6 +221,7 @@ function vueJeu() {
   const s = J.hs, k = J.k; let tete = haut(`<span class="n-moi-puce">${esc(J.nom)}</span>${S.sur ? '' : btn('sur', 'quitter', 'n-petit n-clair')}`) + confirmation();
   if (s && s.ph !== 'ferme' && !H && s.ver !== VERSION) tete += `<div class="n-carte n-sur"><p>${t('version_j')}</p>${btn('recharger', 'b_recharger')}</div>`;
   if (H) tete += autreVersion();
+  if (s?.va || !s && J.va && Date.now() - J.va < 600000) return haut(retour()) + vueChange('va_joueur');
   if (!s) return tete + (J.trouve ? message('hote_parti', 'hote_parti2') : message('introuvable', 'introuvable2', { code: J.code }, `<div class="n-pile">${btn('reessayer', 'b_reessayer')}${btn('autre_code', 'b_autre', 'n-pale')}</div>`));
   if (s.ph === 'ferme') return haut(retour()) + message('fermee', 'accroche');
   const moi = s.pl.find(p => p.k === k), refus = s.ref?.[k];
@@ -188,7 +231,7 @@ function vueJeu() {
   if (moi.w && s.ph !== 'points' && s.ph !== 'fin') return tete + `<div class="n-hero">${RATON(brut('mascotte'))}<h2>${t('prochaine')}</h2></div>`;
   const hote = H && (s.ph === 'ecrit' || s.ph === 'vote' || s.ph === 'devoile') ? `<div class="n-hote">${btn('h_passer', 'b_passer', 'n-petit n-clair')}</div>` : '';
   switch (s.ph) {
-  case 'salon': return tete + (H ? salonHote(s) : `<div class="n-hero">${RATON(brut('mascotte'))}<h2>${t('salon_attente')}</h2><p>${t('salon_attente2')}</p><p>${t('categorie')} : <b>${t('cat_' + (s.k || 'a'))}</b></p></div>${puces(s.pl)}`);
+  case 'salon': return tete + (H ? salonHote(s) : `<div class="n-hero">${RATON(brut('mascotte'))}<h2>${t('salon_attente')}</h2><p>${t('salon_attente2')}</p><p>${t('categorie')} : <b>${t('cat_' + (s.k || 'a'))}</b></p></div>${puces(s.pl)}${enChemin(s)}`);
   case 'ecrit':
     if (moi.ok && J.edite !== s.r) return `${tete}${etiquette(s)}${pancarte(s.q, J.my[s.r])}${minuterie()}<section class="n-carte"><h2>${t('envoyee')}</h2><p data-l="rep"></p>${btn('modifier', 'b_changer', 'n-pale')}</section>${hote}`;
     return `${tete}${etiquette(s)}${pancarte(s.q)}${minuterie()}${formulaire()}${hote}`;
@@ -199,7 +242,7 @@ function vueJeu() {
   }
   case 'devoile': return tete + vueDevoile(s) + hote;
   case 'points': return tete + vuePoints(s, k) + (H ? btn('h_passer', s.qn < s.tot ? 'b_suivante' : 'b_finale') : '');
-  case 'fin': return tete + vueFin(s, k) + (H ? `<div class="n-pile">${btn('h_encore', 'b_rejouer')}${versFolleries()}</div>` : `<p class="n-dit">${t('attente_rejouer')}</p><div class="n-pile">${versFolleries()}</div>`);
+  case 'fin': return tete + vueFin(s, k) + (H ? `<div class="n-pile">${btn('h_encore', 'b_rejouer')}${jeux()}${versFolleries()}</div>` : `<p class="n-dit">${t('attente_rejouer')}</p><div class="n-pile">${versFolleries()}</div>`);
   }
   return tete;
 }
@@ -208,8 +251,8 @@ function salonHote(s) {
   return `<section class="n-carte"><h2>${t('salon_titre')}</h2>
 ${R.surClaude ? `<p>${t('salon_prive')}</p>` : `<div class="n-inviter"><div id="n-qr" role="img" aria-label="${t('qr')}"></div><p>${t('salon_qr', { site: adresse().replace(/^https?:\/\//, '') })}</p></div>`}
 <p class="n-geant n-codegros">${esc(H.c)}</p>${R.surClaude || H.tele ? '' : btn('inviter', S.copie ? 'copie' : 'b_inviter', 'n-pale')}</section>
-${puces(s.pl)}<p class="n-dit">${t('joueurs_n', { n })}. ${manque > 0 ? t('encore_n', { n: manque }) : t('salon_pret')}</p>
-<div class="n-reglages">${choixLongueur('h_long', H.tot)}${choixCategorie('h_cat', H.cat)}</div><div class="n-surfond"></div>${btn('h_partir', 'b_partir', '', manque > 0 ? 'disabled' : '')}
+${puces(s.pl)}${enChemin(s)}<p class="n-dit">${t('joueurs_n', { n })}. ${manque > 0 ? t('encore_n', { n: manque }) : t('salon_pret')}</p>
+<div class="n-reglages">${choixLongueur('h_long', H.tot)}${choixCategorie('h_cat', H.cat)}</div><div class="n-surfond"></div>${btn('h_partir', 'b_partir', '', manque > 0 ? 'disabled' : '')}${jeux()}
 <p class="n-dit">${t(H.tele ? 'garder_tele' : 'garder_cell')}</p>`;
 }
 // L'écran télé : il tient la partie et montre tout, mais il joue pas.
@@ -224,22 +267,23 @@ function vueTele(s) {
 <ul class="n-bulles">${s.o.map(x => `<li class="n-bulle"><span class="n-rep">${esc(x)}</span></li>`).join('')}</ul><div class="n-surfond"></div>${gang}${passer}`;
   case 'devoile': return tete + vueDevoile(s) + passer;
   case 'points': return tete + vuePoints(s) + btn('h_passer', s.qn < s.tot ? 'b_suivante' : 'b_finale');
-  case 'fin': return `${tete}${vueFin(s)}<div class="n-pile">${btn('h_encore', 'b_rejouer')}${versFolleries()}</div>`;
+  case 'fin': return `${tete}${vueFin(s)}<div class="n-pile">${btn('h_encore', 'b_rejouer')}${jeux()}${versFolleries()}</div>`;
   }
   return tete;
 }
 const brouillon = () => L && S.v === 'un' ? '' : J?.brouillon?.r === J?.hs?.r ? J.brouillon.t : J?.my[J.hs?.r] || '';
 
 // ---------- hôte ----------
-async function ouvrir(nom, reprise, tele) {
+async function ouvrir(nom, reprise, tele, ap) {
   C.charger();
   const n = ++essai;
   aller('attente', { msg: 'ouverture' });
-  H = reprise ? reprise.H : { g: rid(), c: '', ph: 'salon', pl: [], no: 0, r: 0, qn: 0, tot: 7, phrases: [], rep: {}, votes: {}, choix: [], rv: [], st: 0, t: 0, tm: 1, bons: [], ref: {}, cat: S.cat || 'a', ...(tele ? { tele: 1 } : { moi: { k: rid(), n: nom } }) };
+  H = reprise ? reprise.H : { g: rid(), c: '', ph: 'salon', pl: [], no: 0, r: 0, qn: 0, tot: 7, phrases: [], rep: {}, votes: {}, choix: [], rv: [], st: 0, t: 0, tm: 1, bons: [], ref: {}, cat: S.cat || 'a', ...(tele ? { tele: 1 } : { moi: { k: ap?.k || rid(), n: nom } }) };
   J = reprise ? reprise.J : tele ? null : { k: H.moi.k, nom, my: {}, vote: {}, trouve: true }; if (J) J.hs = null; HE = etat();
+  if (G) H.gr ||= ap?.gr || G.neuf(); if (ap) H.att = { l: ap.pl || [], fin: Date.now() + 45000 };
   for (let i = 0; ; i++) {
-    if (!reprise) H.c = M.melanger(D().codes)[0] + (10 + Math.random() * 90 | 0);
-    try { const x = await R.joindre(JEU, H.c, 'hote', { force: !!reprise }); if (n !== essai) return x.leave(); salle = x; break; }
+    if (!reprise) H.c = ap ? ap.c : M.melanger(D().codes)[0] + (10 + Math.random() * 90 | 0);
+    try { const x = await R.joindre(JEU, H.c, 'hote', { force: !!(reprise || ap) }); if (n !== essai) return x.leave(); salle = x; break; }
     catch (e) {
       if (n !== essai) return;
       if (e?.code === 'pris' && i < 4) continue;
@@ -248,6 +292,7 @@ async function ouvrir(nom, reprise, tele) {
   }
   actif('h'); pairs = []; envoye = ''; S.v = H.tele ? 'tele' : 'jeu'; S.err = '';
   salle.onPeers(c => { pairs = c.peers; recevoir(); });
+  if (G) { G.effacer(); if (salle.clients) lien = G.lier(salle.clients, H.c, 'hote', { j: JEU, g: H.gr.id, n: H.gr.n }); }
   clearInterval(horloge); horloge = setInterval(tic, 1000);
   recevoir(); eveil();
 }
@@ -334,7 +379,7 @@ function etat() {
 }
 function pousser() {
   if (!H || !salle) return;
-  const s = HE = etat(); if (J) J.hs = s;
+  const s = HE = marquer(etat()); if (J) J.hs = s;
   const texte = JSON.stringify(s);
   if (texte !== envoye) { envoye = texte; salle.presence({ r: 'h', s }).catch(() => {}); garder('hote', { H, J: J && { ...J, hs: null } }); }
   if (S.v === 'jeu' || S.v === 'tele') { dessiner(); if (J) envoiAuto(s); }
@@ -350,14 +395,17 @@ function piger(n, cat) { const x = M.piger(M.deCategorie(D().phrases, cat), n, l
 async function joindre(code, nom, avant) {
   const n = ++essai;
   aller('attente', { msg: 'connexion', code });
-  J = { code, nom, g: avant?.g, k: avant?.k || rid(), my: avant?.my || {}, vote: avant?.vote || {}, brouillon: avant?.brouillon, hs: null, trouve: false };
+  J = { code, nom, g: avant?.g, k: avant?.k || rid(), my: avant?.my || {}, vote: avant?.vote || {}, brouillon: avant?.brouillon, gr: avant?.gr, hs: null, trouve: false };
   try { const x = await R.joindre(JEU, code, 'joueur'); if (n !== essai) return x.leave(); salle = x; }
   catch (e) { if (n !== essai) return; J = null; actif(''); return aller('joindre', { err: e?.code === 'module' ? 'e_module' : 'e_joindre' }); }
   const moi = J; actif('j'); garderJ();
+  if (G && salle.clients) lien = G.lier(salle.clients, code, 'joueur', { jeu: JEU, gr: () => moi.gr, hote: () => !!moi.hs && moi.hs.ph !== 'ferme', suivre: x => J === moi && suivreGang(x) });
   salle.onPeers(c => {
     if (J !== moi) return;
     const h = c.peers.find(p => p.presence?.r === 'h' && M.norm(p.presence.s?.c) === M.norm(code) && Array.isArray(p.presence.s?.pl));
     J.hs = h ? h.presence.s : null;
+    if (J.hs?.va) J.va ||= Date.now();
+    else if (J.hs && J.hs.ph !== 'ferme') { J.va = 0; const g = J.hs.gr; if (g && (J.gr?.id !== g[0] || J.gr.n !== g[1])) { J.gr = { id: g[0], n: g[1] }; garderJ(); } if (!J.recu) { J.recu = 1; G?.effacer(); } }
     if (h && h.presence.s.g !== J.g) {
       if (J.g) { J.my = {}; J.vote = {}; J.brouillon = null; }
       J.g = h.presence.s.g; garderJ(); salle.presence({ g: J.g || null, ...(!Object.keys(J.my).length && { a: null, v: null }) }).catch(() => {});
@@ -369,10 +417,10 @@ async function joindre(code, nom, avant) {
   // On renvoie aussi ce qu'on avait déjà répondu : utile après un rechargement de la page.
   const der = o => { const r = Math.max(0, ...Object.keys(o).map(Number)); return r ? [r, o[r]] : null; };
   salle.presence({ r: 'j', k: J.k, n: nom, ver: VERSION, d: Date.now(), g: J.g || null, a: der(J.my), v: der(J.vote) }).catch(() => {});
-  setTimeout(() => { if (J === moi && !J.trouve && S.v === 'attente') { S.v = 'jeu'; dessiner(); } }, 10000);
+  setTimeout(() => { if (J === moi && !J.trouve && S.v === 'attente') { S.v = 'jeu'; dessiner(); } }, avant?.suite ? 40000 : 10000);
   eveil();
 }
-const garderJ = () => { if (J && !H) garder('joueur', { code: J.code, nom: J.nom, g: J.g, k: J.k, my: J.my, vote: J.vote, brouillon: J.brouillon }); };
+const garderJ = () => { if (J && !H) garder('joueur', { code: J.code, nom: J.nom, g: J.g, k: J.k, gr: J.gr, my: J.my, vote: J.vote, brouillon: J.brouillon }); };
 function envoyer(patch) { garderJ(); if (H) { Object.assign(H.moi, patch); recevoir(); } else salle?.presence(patch).catch(() => {}); }
 function repondre(texte) {
   const s = J.hs; J.my = { [s.r]: texte }; J.edite = 0; J.brouillon = null;
@@ -385,7 +433,7 @@ function envoiAuto(s) {
   if (!s.pl.find(p => p.k === J.k)?.ok) repondre(J.brouillon.t.trim());
 }
 function fermer() {
-  essai++; clearInterval(horloge);
+  essai++; clearInterval(horloge); lien?.fermer(); lien = null; G?.effacer();
   if (salle) { if (H) salle.presence({ s: { c: H.c, ph: 'ferme', pl: [] } }).catch(() => {}); const x = salle; setTimeout(() => x.leave().catch(() => {}), R.surClaude ? 400 : 0); }
   if (H) garder('hote', null); else if (J) garder('joueur', null);
   salle = H = HE = J = null; pairs = []; actif('');
@@ -428,9 +476,13 @@ const GESTES = {
   reprise_h() { const x = lire('hote', REPRISE); x ? ouvrir(null, x) : aller('accueil'); },
   reprise_j() { const x = lire('joueur', REPRISE); x ? joindre(x.code, x.nom, x) : aller('accueil'); },
   reprise_u() { L = lire('un', REPRISE); if (!L) return aller('accueil'); C.charger(); actif('u'); montrerUn(L.ph); eveil(); },
-  sur() { S.sur = true; dessiner(); }, pas_sur() { S.sur = false; dessiner(); },
+  sur() { S.sur = true; dessiner(); }, pas_sur() { if (S.v === 'noms') S.gang = lireGang(); S.sur = false; dessiner(); },
+  g_changer() { if (S.v === 'noms') S.gang = lireGang(); S.sur = 'c'; dessiner(); app.querySelector('.n-jeux')?.scrollIntoView?.({ block: 'center' }); },
+  g_vers(i, id) { changerJeu(id); },
+  g_suite() { const s = G.voir(); if (!s) return aller('accueil'); s.jeu ||= JEU; G.deposer(s); s.jeu === JEU ? demarrerSuite(s) : G.aller(s.jeu); },
   quitter() { if (S.v === 'un') return GESTES.un_quitter(); fermer(); aller('accueil'); },
-  folleries() { if (S.v === 'un') return GESTES.folleries_oui(); S.sur = 'f'; dessiner(); },
+  // L'hôte garde sa gang : elle attend pendant qu'il choisit sur la page Folleries.
+  folleries() { if (G?.liste()?.length && (H || S.v === 'un')) return changerJeu(null); if (S.v === 'un') return GESTES.folleries_oui(); S.sur = 'f'; dessiner(); },
   folleries_oui() { const d = salle ? 500 : 0; GESTES.quitter(); setTimeout(() => location.assign(FOLLERIES), d); },   // le temps que les autres cells apprennent le départ
   async recharger() {   // le navigateur peut garder 10 minutes les vieux fichiers : on les redemande avant de recharger
     part = true; const f = [...document.querySelectorAll('script[src],link[rel=stylesheet]')].map(e => e.src || e.href).filter(u => u.startsWith(location.origin));
@@ -486,10 +538,12 @@ app.addEventListener('submit', e => {
 self.addEventListener('beforeunload', e => { if (H && H.ph !== 'fin' && !part) e.preventDefault(); });
 
 // ---------- démarrage ----------
-R.charger();
+R.charger(); G?.charger().then(l => { if (l) { if (S.v === 'noms') S.gang = lireGang(); dessiner(); } });
 let c = ''; try { c = new URLSearchParams(location.search).get('c') || ''; } catch {}
 const etait = actif(), jv = lire('joueur', REPRISE);
-if (etait === 'h' && lire('hote', REPRISE)) GESTES.reprise_h();
+const apporte = G?.pourMoi(JEU);
+if (apporte) demarrerSuite(apporte);
+else if (etait === 'h' && lire('hote', REPRISE)) GESTES.reprise_h();
 else if (etait === 'j' && jv && (!c || M.norm(c) === M.norm(jv.code))) GESTES.reprise_j();
 else if (etait === 'u' && lire('un', REPRISE)) GESTES.reprise_u();
 else if (c) aller('joindre', { code: c.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 14), nom: lire('nom') || '' });

@@ -64,6 +64,7 @@ function joindreMqtt(jeu, code, role, opt) {
   const publier = (sujet, o) => { const s = JSON.stringify(o); for (const c of clients) if (c.connected) try { c.publish(sujet, s, { qos: 0 }); } catch {} };
   const fermer = d => { mort = true; minuteries.forEach(clearInterval); signaux.forEach(([o, e]) => o.removeEventListener(e, reveil)); setTimeout(() => clients.forEach(c => { try { c.end(!d); } catch {} }), d); };
   const api = {
+    clients,   // pour le canal de la gang (groupe.js)
     onPeers(f) { ecoute.push(f); setTimeout(() => mort || f({ peers: vus })); },
     enLigne: () => clients.some(c => c.connected && Date.now() - c.recu < 8000),
     presence: null, leave: null

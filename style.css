@@ -113,3 +113,5 @@ button.n-bulle{min-height:60px;cursor:pointer;touch-action:manipulation}
 .n-pop{animation:n-pop .42s ease-out}
 @media (max-width:360px){.n-pancarte p{font-size:21px}}
 @media (prefers-reduced-motion:reduce){.n-pop{animation:none}.n-barre i{transition:none}}
+/* Changer de jeu */
+.n-jeux .n-btn small{display:block;margin-top:3px;font-weight:700;font-size:14px;opacity:.85}
