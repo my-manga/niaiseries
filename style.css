@@ -46,7 +46,7 @@ max-width:none;padding:14px max(16px,calc(50vw - 270px)) 36px;overflow-x:clip}
 .n-long .n-btn{flex:1 1 76px;margin-top:0;padding:8px 6px;font-size:15px}
 .n-long p{flex:1 1 100%;font-size:15px}
 div.n-surfond{height:18px}.n-long.n-surfond{margin-bottom:18px}
-a.n-btn{text-align:center;text-decoration:none}
+a.n-btn{display:grid;place-items:center;text-align:center;text-decoration:none}
 .n-joueur{display:flex;gap:8px;margin-top:10px}
 .n-carte .n-x{flex:0 0 56px;margin:0;padding:0;font-size:26px}
 .nia details ol{padding-left:22px;margin:12px 0}.nia details li{margin:6px 0}
