@@ -147,6 +147,20 @@ async autrepartie(url, r) { // un cell qui se souvient d'une vieille partie emba
   const b = new Cell('Bravo', url, r.ports, { l: { 'niaiseries-joueur': JSON.stringify(vieux) } }); await b.pret; await b.tap('reprise_j'); await jusqua(() => h.voit('2 joueurs')); await jusqua(() => b.voit('T’es dedans')); await dors(300);
   await partieVide(h, [h, b], 'même code'); return 'aucune vieille réponse, la case est vide';
 },
+async folleries(url, r) { // le retour à Folleries : à l'accueil et à la fin, jamais pendant une partie
+  const F = 'https://my-manga.github.io/folleries/', ici = await site((f, x) => f === 'niaiseries.js' ? String(x).replace('location.assign(FOLLERIES)', 'self.PARTI = FOLLERIES') : x), a = (x, s) => x.js(`!!document.querySelector('${s}')`), parti = x => jusqua(() => x.js(`self.PARTI === '${F}'`), 3000, x.nom + ' part'), pas = async x => assert(!(await x.voit('Retour à Folleries')), x.nom + ' voit le bouton en pleine partie');
+  const u = new Cell('Solo', ici, r.ports); await u.pret; assert.equal(await u.js(`document.querySelector('.n-pile a').href`), F); assert.equal(await u.js(`document.querySelector('.n-pile a').textContent`), 'Retour à Folleries');
+  await u.tap('f_un'); await u.remplir({ 'n-j0': 'Aa', 'n-j1': 'Bb' }); await u.tap('long_un', 4); await u.js(`document.querySelector('#f-noms').requestSubmit()`);
+  for (let i = 1; i <= 4; i++) { await pas(u); await u.tap('un_ecrire'); for (const n of 'AB') { await pas(u); await u.tap('un_moi'); await pas(u); await u.ecrire(n + i); } for (const n of 'AB') { await u.tap('un_moi'); await pas(u); await u.voter(); } while (!(await u.voit('Pointage'))) { await pas(u); await u.tap('un_suite'); } await pas(u); await u.tap('un_phrase'); }
+  await u.tap('folleries'); await parti(u); assert.equal(await u.js(`localStorage.getItem('niaiseries-un')`), null); u.tue();
+  const T = new Cell('Télé', ici, r.ports); await T.pret; await T.tap('f_tele'); await jusqua(() => T.voit('Fais embarquer')); await pas(T); const code = await T.js(`document.querySelector('.n-codegros').textContent`), c = ['Alpha', 'Bravo', 'Charlie'].map(n => new Cell(n, ici, r.ports)); for (const x of c) await x.joindre(code); await jusqua(() => T.voit('3 joueurs')); for (const x of c) await pas(x);
+  await partieVide(T, c, 'télé'); for (const x of c) await jusqua(() => a(x, '.n-gagnant'));
+  await c[0].tap('folleries'); assert(await c[0].voit('Quitter la partie?')); await c[0].tap('pas_sur'); assert(!(await c[0].js(`self.PARTI`))); assert(await a(c[0], '[data-a=folleries]'));
+  await c[1].tap('folleries'); await T.tap('folleries'); assert(await T.voit('Fermer la partie pour tout le monde?')); await T.tap('h_encore'); await jusqua(() => c[1].voit('T’es dedans')); for (const x of [T, ...c]) { await pas(x); assert(!(await a(x, '[data-a=folleries_oui]')), 'question restée ouverte'); assert(await a(x, '[data-a=sur]')); }
+  await partieVide(T, c, 'télé 2'); for (const x of c) await jusqua(() => a(x, '[data-a=folleries]')); assert(!(await a(c[1], '[data-a=folleries_oui]')));
+  await c[1].tap('folleries'); await c[1].tap('folleries_oui'); await parti(c[1]); await jusqua(() => T.js(`JSON.parse(localStorage.getItem('niaiseries-hote')).v.H.pl.length < 3 || JSON.parse(localStorage.getItem('niaiseries-hote')).v.H.pl.some(p => p.g)`), 5000, 'la télé apprend le départ');
+  await T.tap('folleries'); await T.tap('folleries_oui'); await parti(T); await jusqua(() => c[0].voit('a fermé la partie')); assert.equal(await T.js(`localStorage.getItem('niaiseries-hote')`), null); return 'accueil et fin seulement; question avant de quitter à plusieurs';
+},
 async versions(url, r) { // un cell pas à jour, ou un hôte pas à jour : les deux côtés le disent, et la partie marche pareil
   const vieux = await site((f, x) => f === 'niaiseries.js' ? String(x).replace(/VERSION = '[^']+'/, "VERSION = 'vieille'") : x);
   for (const [uh, uj] of [[url, vieux], [vieux, url]]) {
