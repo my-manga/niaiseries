@@ -127,9 +127,10 @@ function direct(s) {   // ce qui bouge chaque seconde, sans redessiner
   const b = app.querySelector('#n-barre'); if (b) b.style.width = 100 * s.t / (s.tm || 1) + '%';
 }
 // Le bouton Retour du cell : d'un formulaire, il ramène au menu; en partie, il pose la question au lieu de sortir du jeu.
-const dedans = () => !['accueil', 'change'].includes(S.v);
-function garderRetour() { if (options.quitter || R.surClaude) return; try { if (dedans()) { if (!history.state?.fol) history.pushState({ fol: 1 }, ''); } else if (history.state?.fol) history.back(); } catch {} }
+const dedans = () => !['accueil', 'change'].includes(S.v); let recule = false;   // recule : c'est nous qui retirons la page de trop
+function garderRetour() { if (options.quitter || R.surClaude) return; try { if (dedans()) { if (!history.state?.fol) history.pushState({ fol: 1 }, ''); } else if (history.state?.fol && !recule) { recule = true; history.back(); } } catch {} }
 self.addEventListener('popstate', () => {
+  if (recule) { recule = false; return garderRetour(); }
   if (!dedans() || options.quitter || R.surClaude) return;
   if (['creer', 'joindre', 'noms', 'attente'].includes(S.v)) return GESTES.accueil();
   if (!J?.hs && !H && !L) return GESTES.quitter();
