@@ -1,11 +1,13 @@
 /* Look de Niaiseries : pancarte de détour, cônes orange et dossard fluo. Tout est sous .nia. */
 :root{color-scheme:light dark}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-.nia{--fond:light-dark(#00706b,#052b2a);--fond2:light-dark(#00524f,#021817);--sur:#fff;
---carte:light-dark(#ffffff,#0f4442);--encre:light-dark(#10211f,#effaf8);--doux:light-dark(#48605d,#b4d3cf);--trait:light-dark(#cfe0de,#2b6a66);
---cone:#ff7a1a;--noir:#170d02;--fluo:#d8f21a;--err:light-dark(#b3201a,#ffb0a6);
+.nia{--champ:#fff;--fond:#00706b;--fond2:#00524f;--sur:#fff;
+--carte:#ffffff;--encre:#10211f;--doux:#48605d;--trait:#cfe0de;
+--cone:#ff7a1a;--noir:#170d02;--fluo:#d8f21a;--err:#b3201a;
 min-height:100vh;min-height:100dvh;box-sizing:border-box;background:var(--fond);color:var(--sur);font:500 17px/1.45 Overpass,system-ui,sans-serif;
 max-width:none;padding:14px max(16px,calc(50vw - 270px)) 36px;overflow-x:clip}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .nia{--champ:#06302f;--fond:#052b2a;--fond2:#021817;--carte:#0f4442;--encre:#effaf8;--doux:#b4d3cf;--trait:#2b6a66;--err:#ffb0a6}}
+:root[data-theme=dark] .nia{--champ:#06302f;--fond:#052b2a;--fond2:#021817;--carte:#0f4442;--encre:#effaf8;--doux:#b4d3cf;--trait:#2b6a66;--err:#ffb0a6}
 .nia *{box-sizing:border-box;min-width:0}
 .nia h1,.nia h2,.nia p,.nia ul,.nia ol{margin:0;padding:0}
 .nia h1,.nia h2,.n-marque,.n-geant,.n-rang{font-family:"Titan One",Overpass,sans-serif;font-weight:400;line-height:1.08}
@@ -37,7 +39,7 @@ max-width:none;padding:14px max(16px,calc(50vw - 270px)) 36px;overflow-x:clip}
 .nia :focus-visible{outline:4px solid var(--fluo);outline-offset:2px}
 .n-carte :focus-visible{outline-color:var(--cone)}
 .nia label,.nia legend{display:block;font-weight:700;margin:14px 0 6px;padding:0}
-.nia input,.nia textarea{display:block;width:100%;padding:12px 14px;border:3px solid var(--trait);border-radius:12px;background:light-dark(#fff,#06302f);color:var(--encre);font:700 19px/1.35 Overpass,system-ui,sans-serif;resize:none}
+.nia input,.nia textarea{display:block;width:100%;padding:12px 14px;border:3px solid var(--trait);border-radius:12px;background:var(--champ);color:var(--encre);font:700 19px/1.35 Overpass,system-ui,sans-serif;resize:none}
 .nia .n-code{text-transform:uppercase;letter-spacing:2px}
 .nia ::placeholder{color:var(--doux);font-weight:500;opacity:1}
 .n-err{color:var(--err);font-weight:700;margin-top:10px!important}
@@ -115,3 +117,6 @@ button.n-bulle{min-height:60px;cursor:pointer;touch-action:manipulation}
 @media (prefers-reduced-motion:reduce){.n-pop{animation:none}.n-barre i{transition:none}}
 /* Changer de jeu */
 .n-jeux .n-btn small{display:block;margin-top:3px;font-weight:700;font-size:14px;opacity:.85}
+/* l'en-tête : le nom du jeu et le bouton gardent leur place, c'est le nom du joueur qui se coupe */
+.n-marque,.n-haut .n-btn{flex:none}
+.nia [aria-busy=true]{opacity:.6}

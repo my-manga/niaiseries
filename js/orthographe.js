@@ -135,6 +135,6 @@ const Orthographe=(()=>{
     }
     return parts.join('');
   }
-  return {charger,corriger,pret:()=>pret};
+  return {charger,corriger,pret:()=>pret,connu:m=>pret&&MOTS.has(String(m).toLowerCase())};
 })();
 if(typeof module!=='undefined')module.exports=Orthographe;

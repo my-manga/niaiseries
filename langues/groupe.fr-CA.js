@@ -22,5 +22,6 @@ gang_texte: 'Choisis le prochain jeu, tout le monde va suivre.',
 gang_un: 'Choisis le prochain jeu, vos noms vont suivre.',
 gang_code: 'Code {code}',
 sans: 'Jouer à {jeu}, sans la gang',
-laisser: 'Laisser la gang'
+pas_reseau: 'Pas de réseau. Vérifie Internet pis réessaie.',
+  laisser: 'Laisser la gang'
 };

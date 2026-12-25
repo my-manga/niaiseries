@@ -9,6 +9,7 @@ const norm = s => String(s ?? '').toLowerCase().replace(/œ/g, 'oe').replace(/æ
 const polir = s => {
   return String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_TEXTE).replace(/'/g, '’').replace(/([^.])\.$/, '$1').trim();
 };
+const finir = s => String(s).replace(/\s+/g, ' ').trim().replace(/'/g, '’');   // après la correction : on coupe plus rien, un accent ou un s de plus rentre
 const cle = p => { let h = 5381; for (const c of p) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return h.toString(36); };
 
 // Les jamais vues d'abord, au hasard; ensuite celles qui sont sorties il y a le plus longtemps.
@@ -26,7 +27,7 @@ const deCategorie = (phrases, cat) => phrases.filter(x => cat === 'k' ? x.c === 
    Les fautes sont corrigées avant la fusion : « elephant » et « éléphant », c'est la même réponse. */
 function construire(phrase, reponses, corriger = x => x, r = Math.random) {
   const g = new Map();
-  for (const [k, brut] of Object.entries(reponses)) { const t = corriger(brut), n = norm(t) || String(t).trim(); if (!n) continue; if (!g.has(n)) g.set(n, { t: polir(t), by: [] }); g.get(n).by.push(k); }
+  for (const [k, brut] of Object.entries(reponses)) { const t = corriger(polir(brut)), n = norm(t) || String(t).trim(); if (!n) continue; if (!g.has(n)) g.set(n, { t: finir(t), by: [] }); g.get(n).by.push(k); }
   const choix = [...g.values()];
   if (!choix.length) return [];
   for (const m of melanger(phrase.m, r)) { if (choix.length >= MIN_CHOIX) break; if (!g.has(norm(m))) choix.push({ t: polir(m), by: [], m: 1 }); }
