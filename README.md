@@ -18,6 +18,14 @@ Catégories : **Entre adultes** (par défaut) et **P'tits tannants** (8 à 12 an
 - Moins de 4 réponses (3 joueurs, ou quelqu'un a rien écrit) : le raton complète jusqu'à 4 choix, sans points. À 3, chacun choisit donc entre 3 réponses au lieu de 2, et c'est plus dur de deviner qui a écrit quoi.
 - Deux réponses identiques sont fusionnées, et les deux auteurs ont les points.
 
+## Pause, « Je reviens » et rythme
+
+Pareil dans tous les jeux (`js/temps.js`, `langues/temps.fr-CA.js`, fin de `finition.css`).
+
+- **Pause** : l'hôte arrête le temps pour tout le monde (bouton à deux barres, en haut) et repart quand il veut, avec au moins 10 s devant lui. Les réponses et les votes passent quand même pendant ce temps-là.
+- **Je reviens** : un joueur se retire un moment (bouton au bas de son écran). La partie continue sans l'attendre; son nom, sa place et ses points l'attendent.
+- **Rythme** : Relax, Normal ou Vite, choisi au salon et retenu pour tous les jeux. Vite raccourcit surtout l'écriture, jamais le vote.
+
 ## Fichiers
 
 - `langues/fr-CA.js` : tous les textes et les phrases. Autre langue : copier, traduire, changer la clé, ajouter une ligne `<script>` dans `index.html`. Le choix de langue apparaît tout seul.

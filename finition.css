@@ -140,6 +140,10 @@
 .fx .fx-pause svg{width:34px;height:34px}.fx-pause div{flex:1 1 60%;min-width:0}
 .fx .fx-pause h2{margin:0;font-size:22px;line-height:1.1;color:inherit}.fx .fx-pause p{margin:3px 0 0;font-size:15px;line-height:1.3;color:inherit}
 .fx .fx-pause button{flex:1 1 100%;margin:0}
+@media (max-width:480px){.fx header:has(>.fx-pz)>[class$="-marque"]{display:none}} /* l'hôte a un bouton de plus : son nom passe avant celui du jeu, sinon le son sort de l'écran */
+.fx [data-a=h_ry]{flex:1 1 0;min-width:0;padding-inline:8px}
+.fx .row>[data-a=h_ry]{min-height:50px;padding:6px 4px;font-size:clamp(12.5px,3.5vw,17px)}
+.fx header .tag{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .fx-gele :is([data-a=h_passer],[data-a=h_finir],[data-a=hskip],[data-a=hnext]){display:none}
 .fx-reviens{margin:26px 0 0;text-align:center}.fx .fx-reviens button{width:auto;min-height:44px;margin:0 auto}.fx .fx-reviens p{margin:6px auto 0;max-width:24em;font-size:14px;line-height:1.3;opacity:.85}
 .fx .fx-parti{margin:18px 0;padding:24px 18px;border:4px solid var(--noir-fx);border-radius:var(--fx-rayon,16px);background:var(--fx-carte);color:var(--fx-encre);text-align:center}
