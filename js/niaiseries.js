@@ -62,6 +62,7 @@ const G = R.surClaude || options.quitter ? null : self.FolleriesGroupe;
 const gt = (k, v) => esc(G.t(langue, k, v));
 let lien = null;   // le canal de la gang, sur les mêmes liens que la partie
 const enCours = () => H ? !['salon', 'fin'].includes(H.ph) : !!L && S.v === 'un' && L.ph !== 'fin';
+const soiree = s => G ? G.tableauSoir({ langue, so: s.so, P: 'n-', moi: J?.nom }) : '';   // les victoires d'un jeu à l'autre
 const nGang = () => H ? H.pl.filter(p => !p.g).length : S.v === 'noms' ? S.gang.filter(cleNom).length : L ? L.pl.length : 0;
 const jeux = () => !G || !(H || L || S.v === 'noms') ? '' : G.choix({ jeu: JEU, langue, P: 'n-', n: nGang(), ouvert: S.sur === 'c', un: !H });
 const enChemin = s => G && s.er?.length ? `<p class="n-dit">${gt('en_route', { noms: noms(s.er), nb: s.er.length })}</p>` : '';
@@ -75,11 +76,11 @@ function changerJeu(id) {   // id null : l'hôte passe par la page Folleries pou
   if (S.v === 'noms') S.gang = lireGang();
   const vers = { jeu: id, cat: H ? H.cat : L ? L.cat : S.cat || 'a' };
   if (!H) {
-    G.deposer({ ...vers, role: 'u', gang: L ? L.pl.map(p => p.n) : S.gang.map(n => n.trim()).filter(Boolean) });
+    G.deposer({ ...vers, role: 'u', so: L ? L.so : S.so, gang: L ? L.pl.map(p => p.n) : S.gang.map(n => n.trim()).filter(Boolean) });
     L = null; garder('un', null); actif(''); aller('change', { va: 'va_hote' }); setTimeout(() => G.aller(id || 'folleries'), 80); return;
   }
   const n = H.gr.n + 1, moi = H.moi;
-  G.deposer({ ...vers, role: H.tele ? 't' : 'h', c: H.c, n: moi?.n, k: moi?.k, pl: H.pl.filter(p => !p.g && p.k !== moi?.k).map(p => ({ k: p.k, n: p.n })), gr: { id: H.gr.id, n } });
+  G.deposer({ ...vers, role: H.tele ? 't' : 'h', so: H.so, c: H.c, n: moi?.n, k: moi?.k, pl: H.pl.filter(p => !p.g && p.k !== moi?.k).map(p => ({ k: p.k, n: p.n })), gr: { id: H.gr.id, n } });
   salle.presence({ r: 'h', s: { c: H.c, ph: 'ferme', pl: [], va: 1 } }).catch(() => {}); lien?.annoncer(id, n);
   essai++; clearInterval(horloge); garder('hote', null); actif(''); part = true; salle = lien = H = HE = J = null; pairs = [];
   aller('change', { va: 'va_hote' }); setTimeout(() => G.aller(id || 'folleries'), 1300);   // le temps que la gang l'apprenne
@@ -91,7 +92,7 @@ function suivreGang(x) {
 }
 function demarrerSuite(s) {
   S.cat = CATEGORIES.includes(s.cat) ? s.cat : 'a'; if (s.n) S.nom = s.n;
-  if (s.role === 'u') { G.effacer(); S.gang = s.gang.slice(0, M.MAX_JOUEURS); return GESTES.f_un(); }
+  if (s.role === 'u') { G.effacer(); S.so = G.soir(s.so); S.gang = s.gang.slice(0, M.MAX_JOUEURS); return GESTES.f_un(); }
   if (s.role === 'j') return joindre(s.c, s.n, { k: s.k, gr: s.gr, suite: 1 });
   ouvrir(s.n, null, s.role === 't', s);
 }
@@ -193,7 +194,7 @@ const vueFin = (s, k) => {
   const g = M.gagnants(s.pl);
   return `<div class="n-hero n-petithero">${RATON(brut('mascotte'))}<h1 class="n-gagnant fx-titre-fin">${t(g.length > 1 ? 'egalite' : 'gagne', { noms: noms(g) })}</h1></div>
 ${F.podium(s.pl, { moi: k, nb: brutNb })}
-${s.bons?.length ? `<h2 class="n-h2">${t('palmares')}</h2>${s.bons.map(b => `${pancarte(b.q, b.t)}<p class="n-legende">${t('par', { noms: noms(b.by) })} · ${t('votes_n', { n: b.v })}</p>`).join('')}` : ''}`;
+${soiree(s)}${s.bons?.length ? `<h2 class="n-h2">${t('palmares')}</h2>${s.bons.map(b => `${pancarte(b.q, b.t)}<p class="n-legende">${t('par', { noms: noms(b.by) })} · ${t('votes_n', { n: b.v })}</p>`).join('')}` : ''}`;
 };
 
 const regles = () => `<details class="n-carte"><summary>${t('comment')}</summary><ol>${D().ui.regles.map(x => `<li>${esc(x)}</li>`).join('')}</ol></details>`;
@@ -221,7 +222,7 @@ creer: () => `${haut(retour())}<form id="f-creer" class="n-carte"><h2>${t('creer
 joindre: () => `${haut(retour())}<form id="f-joindre" class="n-carte"><h2>${t('joindre_titre')}</h2>
 <label for="n-code">${t('code')}</label><input id="n-code" class="n-code" maxlength="14" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${esc(S.code)}" ${S.code ? '' : 'data-foyer'}>
 <label for="n-nom">${t('ton_nom')}</label><input id="n-nom" maxlength="14" autocomplete="off" enterkeyhint="go" value="${esc(S.nom)}" ${S.code ? 'data-foyer' : ''}>${erreur()}
-<button class="n-btn">${t('b_embarquer')}</button></form>`,
+<button class="n-btn">${t('b_embarquer')}</button></form>${G && S.invite ? G.boutonApp({ langue, P: 'n-', code: S.code }) : ''}`,
 attente: () => `${haut(retour())}<div class="n-hero">${RATON(brut('mascotte'))}<h2>${t(S.msg, { code: S.code })}</h2></div>`,
 noms: () => `${haut(retour())}<form id="f-noms" class="n-carte"><h2>${t('qui_joue')}</h2><p>${t('un_texte')}</p>
 ${S.gang.map((n, i) => `<div class="n-joueur"><input id="n-j${i}" aria-label="${t('joueur_n', { n: i + 1 })}" placeholder="${t('joueur_n', { n: i + 1 })}" maxlength="14" autocomplete="off" value="${esc(n)}">${S.gang.length > M.MIN_JOUEURS ? `<button type="button" class="n-btn n-pale n-x" data-a="retirer" data-i="${i}" aria-label="${t('retirer')}">×</button>` : ''}</div>`).join('')}
@@ -284,7 +285,7 @@ function vueJeu() {
 function salonHote(s) {
   const n = s.pl.filter(p => !p.g).length, manque = M.MIN_JOUEURS - n;
   return `<section class="n-carte"><h2>${t('salon_titre')}</h2>
-${R.surClaude ? `<p>${t('salon_prive')}</p>` : `<div class="n-inviter"><div id="n-qr" role="img" aria-label="${t('qr')}"></div><p>${t('salon_qr', { site: '|' }).replace('|', F.site(adresse().replace(/^https?:\/\//, '')))}</p></div>`}
+${R.surClaude ? `<p>${t('salon_prive')}</p>` : `<div class="n-inviter"><div id="n-qr" role="img" aria-label="${t('qr')}"></div><p>${t('salon_qr', { site: '|' }).replace('|', F.site(FOLLERIES.replace(/^https?:\/\//, '')))}</p></div>`}
 <p class="n-geant n-codegros">${esc(H.c)}</p>${R.surClaude || H.tele ? '' : btn('inviter', S.copie ? 'copie' : 'b_inviter', 'n-pale')}</section>
 ${puces(s.pl)}${enChemin(s)}<p class="n-dit">${t('joueurs_n', { n })}. ${manque > 0 ? t('encore_n', { n: manque }) : t('salon_pret')}</p>
 <div class="n-reglages">${choixLongueur('h_long', H.tot)}${choixCategorie('h_cat', H.cat)}</div><div class="n-surfond"></div>${`<div class="fx-pied">${btn('h_partir', 'b_partir', '', manque > 0 ? 'disabled' : '')}</div>`}${jeux()}
@@ -316,7 +317,7 @@ async function ouvrir(nom, reprise, tele, ap) {
   reprisA = reprise ? Date.now() : 0;
   H = reprise ? reprise.H : { g: rid(), c: '', ph: 'salon', pl: [], no: 0, r: 0, qn: 0, tot: 7, phrases: [], rep: {}, votes: {}, choix: [], rv: [], st: 0, t: 0, tm: 1, bons: [], ref: {}, cat: S.cat || 'a', ...(tele ? { tele: 1 } : { moi: { k: ap?.k || rid(), n: nom } }) };
   J = reprise ? reprise.J : tele ? null : { k: H.moi.k, nom, my: {}, vote: {}, trouve: true }; if (J) J.hs = null; HE = etat();
-  if (G) H.gr ||= ap?.gr || G.neuf(); if (ap) H.att = { l: ap.pl || [], fin: Date.now() + 45000 };
+  if (G) H.gr ||= ap?.gr || G.neuf(); if (ap) H.so = G?.soir(ap.so); if (ap) H.att = { l: ap.pl || [], fin: Date.now() + 45000 };
   for (let i = 0; ; i++) {
     if (!reprise) H.c = ap ? ap.c : M.melanger(D().codes)[0] + (10 + Math.random() * 90 | 0);
     try { const x = await R.joindre(JEU, H.c, 'hote', { force: !!(reprise || ap) }); if (n !== essai) return x.leave(); salle = x; break; }
@@ -381,8 +382,9 @@ function tic() {
   if (--H.t <= 0) return suite();
   pousser();
 }
+function finir() { if (H.ph === 'fin') return; H.ph = 'fin'; H.mq = 0; if (G) H.so = G.victoire(H.so, H.pl); pousser(); }
 function nouvelleManche() {
-  if (H.qn >= H.tot) { H.ph = 'fin'; H.bons = H.bons.sort((a, b) => b.v - a.v).slice(0, 5); return pousser(); }
+  if (H.qn >= H.tot) { H.bons = H.bons.sort((a, b) => b.v - a.v).slice(0, 5); return finir(); }
   H.qn++; H.r++; Object.assign(H, { ph: 'ecrit', tr: 0, rep: {}, votes: {}, choix: [], rv: [], st: 0 }); H.t = H.tm = T_ECRIRE;
   H.pl.forEach(p => { p.d = 0; p.x = 0; }); pousser();
 }
@@ -414,6 +416,7 @@ function etat() {
   if (H.ph === 'vote') s.o = H.choix.map(c => c.t);
   if (H.ph === 'devoile') Object.assign(s, { rv: H.rv.slice(0, H.et[H.st]), nv: H.st ? H.et[H.st - 1] : 0, st: H.st, sn: H.et.length });
   if (H.ph === 'points') { s.best = meilleure(H.rv); if (H.rv.length) s.ec = 1; }
+  if (H.ph === 'fin' && H.so) s.so = H.so;
   if (H.ph === 'fin') { s.bons = H.bons.slice(); while (s.bons.length && new TextEncoder().encode(JSON.stringify(s)).length > 3700) s.bons.pop(); }
   return s;
 }
@@ -485,8 +488,9 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // ---------- un seul cell ----------
 function commencerUn(gang, n, cat = 'a') {
   L = { cat, pl: gang.map(n => ({ n, s: 0, d: 0 })), ph_: piger(n, cat), i: 0, tour: 0, etape: 'ecrit', ph: 'lire', rep: {}, votes: {}, choix: [], bons: [] };
-  C.charger(); actif('u'); montrerUn('lire'); eveil();
+  L.so = S.so; C.charger(); actif('u'); montrerUn('lire'); eveil();
 }
+function finirUn() { if (G) S.so = L.so = G.victoire(L.so, L.pl); montrerUn('fin'); }
 function montrerUn(ph) { L.ph = ph; garder('un', L); S.v = 'un'; S.err = S.saisie = ''; S.sur = false; dessiner(); }
 function tourSuivant() {
   L.tour++;
@@ -515,7 +519,7 @@ const GESTES = {
   cat_un(i, v) { S.gang = lireGang(); S.cat = v; dessiner(); },
   reprise_h() { const x = lire('hote', REPRISE); x ? ouvrir(null, x) : aller('accueil'); },
   reprise_j() { const x = lire('joueur', REPRISE); x ? joindre(x.code, x.nom, x) : aller('accueil'); },
-  reprise_u() { L = lire('un', REPRISE); if (!L) return aller('accueil'); C.charger(); actif('u'); montrerUn(L.ph); eveil(); },
+  reprise_u() { L = lire('un', REPRISE); if (!L) return aller('accueil'); S.so = L.so; C.charger(); actif('u'); montrerUn(L.ph); eveil(); },
   sur() { S.sur = true; dessiner(); }, pas_sur() { if (S.v === 'noms') S.gang = lireGang(); S.sur = false; dessiner(); },
   g_changer() { if (S.v === 'noms') S.gang = lireGang(); S.sur = 'c'; dessiner(); app.querySelector('.n-jeux')?.scrollIntoView?.({ block: 'center' }); },
   g_vers(i, id) { changerJeu(id); },
@@ -548,9 +552,9 @@ const GESTES = {
   un_ecrire() { L.etape = 'ecrit'; L.tour = 0; L.rep = {}; L.votes = {}; montrerUn('passe'); },
   un_moi() { montrerUn(L.etape); },
   un_suite() { if (L.st < L.sn - 1) return etapeUn(); L.pl.forEach(p => { p.s += p.d; }); noter(L.bons, L.tout, L.ph_[L.i].p); L.best = meilleure(L.tout); L.ec = L.tout.length; montrerUn('points'); },
-  un_phrase() { if (L.i + 1 < L.ph_.length) { L.i++; montrerUn('lire'); } else { L.bons = L.bons.sort((a, b) => b.v - a.v).slice(0, 5); montrerUn('fin'); } },
+  un_phrase() { if (L.i + 1 < L.ph_.length) { L.i++; montrerUn('lire'); } else { L.bons = L.bons.sort((a, b) => b.v - a.v).slice(0, 5); finirUn(); } },
   un_encore() { commencerUn(L.pl.map(p => p.n), L.ph_.length, L.cat); },
-  un_quitter() { L = null; garder('un', null); actif(''); aller('accueil'); }
+  un_quitter() { L = S.so = null; garder('un', null); actif(''); aller('accueil'); }
 };
 const doigt = e => e.isTrusted || self.FOLLERIES_DOIGT;
 app.addEventListener('click', e => { if (H || J || L) eveil(); const b = e.target.closest('[data-a]'); if (b && doigt(e) && Date.now() - neufA < 350) return; if (b && !b.disabled) GESTES[b.dataset.a]?.(+b.dataset.i, b.dataset.i); });
@@ -581,6 +585,8 @@ app.addEventListener('submit', e => {
 self.addEventListener('beforeunload', e => { if (H && H.ph !== 'fin' && !part) e.preventDefault(); });
 
 // ---------- démarrage ----------
+// Une copie du jeu reste sur le cell : « un seul téléphone » marche au chalet, sans Internet (sw.js).
+if (!R.surClaude && !options.quitter && 'serviceWorker' in navigator && location.protocol === 'https:') self.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 R.charger(); G?.charger().then(l => { if (l) { if (S.v === 'noms') S.gang = lireGang(); dessiner(); } });
 let c = ''; try { c = new URLSearchParams(location.search).get('c') || ''; } catch {}
 const etait = actif(), jv = lire('joueur', REPRISE);
@@ -589,7 +595,7 @@ if (apporte) demarrerSuite(apporte);
 else if (etait === 'h' && lire('hote', REPRISE)) GESTES.reprise_h();
 else if (etait === 'j' && jv && (!c || M.norm(c) === M.norm(jv.code))) GESTES.reprise_j();
 else if (etait === 'u' && lire('un', REPRISE)) GESTES.reprise_u();
-else if (c) aller('joindre', { code: netCode(c).slice(0, 14), nom: lire('nom') || '' });
+else if (c) aller('joindre', { invite: 1, code: netCode(c).slice(0, 14), nom: lire('nom') || '' });
 else dessiner();
 }
 self.Niaiseries = { monter };

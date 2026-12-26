@@ -126,3 +126,8 @@
 .fx-site span{white-space:nowrap}
 @media (max-width:350px){.fx .fx-tuiles{gap:9px}.fx .fx-tuile:not(.fx-large) svg{width:26px;height:26px}.fx .fx-tuile{padding:9px}}
 @media (prefers-reduced-motion:reduce){.fx-vit,.fx-gang .fx-attend .fx-jeton,.fx-presse [data-l=t]{animation:none!important}}
+
+/* le classement de la soirée et le passage à l'application (groupe.js) */
+.fx .fx-soir{margin-top:18px}.fx .fx-soir :is(h2,p){margin:0}.fx .fx-soir p{margin-top:3px;font-weight:700;opacity:.85}
+.fx .fx-app{margin:14px 0 0;text-align:center;font-weight:700}
+:is([class*="-tele"],.tv).fx .fx-soir p{font-size:clamp(18px,1.7vw,26px)}

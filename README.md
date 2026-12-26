@@ -35,3 +35,6 @@ Sur le site public, les noms et les réponses passent par des serveurs de messag
 ## Tests
 
 `NODE_PATH=<dossier avec jsdom, aedes, ws et jsqr> node tests/moteur.test.js`, `tests/claude.test.js` et `tests/partie.test.js [scénario]` (parties complètes simulées, un processus par cell).
+- Classement de la soirée : les victoires suivent la gang d'un jeu à l'autre (`victoire` et `tableauSoir` dans `js/groupe.js`). Le tableau sort à partir de la deuxième partie.
+- `sw.js` garde une copie du jeu : « Un seul téléphone » marche sans Internet. Un nouveau fichier dans `index.html` s'ajoute aussi à `BASE`, et le nom de la copie (`-copie-1`) monte. Essai : `groupe-commun/tests/horsligne.test.js`.
+- Une invitation ouverte dans le navigateur d'un Android offre « Ouvrir dans l'application ». Pas installée : on revient au jeu, avec un mot pour le dire.

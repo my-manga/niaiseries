@@ -75,5 +75,39 @@ function choix({ jeu, langue, P, n, ouvert, un }) {
 ${autres.map(j => { const e = etatDe(langue, j, n); return `<button type="button" class="${P}btn" data-a="g_vers" data-i="${j.id}" ${e.bloque ? 'disabled' : ''}>${esc(j.nom)}<small>${esc(e.mot)}</small></button>`; }).join('')}
 <button type="button" class="${P}btn ${P}pale" data-a="pas_sur">${T('rester')}</button></div>`;
 }
-self.FolleriesGroupe = { neuf: () => ({ id: rid(), n: 1 }), charger, liste: () => liste, deposer, effacer, voir, pourMoi, aller, lier, t, etatDe, choix };
+// ---------- le classement de la soirée ----------
+/* so : [parties jouées, [[nom, victoires], …]]. L'hôte le tient, le diffuse à la fin de chaque partie et l'emporte d'un jeu à l'autre.
+   Il arrive par le réseau chez les joueurs : on garde seulement ce qui a la bonne forme. */
+const MAX_SO = 14, memeNom = n => String(n ?? '').trim().toLowerCase();
+const soir = so => {
+  if (!Array.isArray(so) || !Number.isInteger(so[0]) || so[0] < 1 || !Array.isArray(so[1])) return null;
+  const l = so[1].filter(x => Array.isArray(x) && typeof x[0] === 'string' && x[0].trim() && Number.isInteger(x[1]) && x[1] >= 0).slice(0, MAX_SO).map(x => [x[0].slice(0, 14), Math.min(x[1], 99)]);
+  return l.length ? [Math.min(so[0], 99), l] : null;
+};
+// pl : [{ n, s }] à la fin d'une partie. À égalité, chacun gagne. Personne a de points : la partie compte pas.
+function victoire(avant, pl) {
+  const so = soir(avant), top = Math.max(0, ...pl.map(p => p.s)); if (!top) return so;
+  const l = so ? so[1].map(x => x.slice()) : [];
+  for (const p of pl) { let x = l.find(x => memeNom(x[0]) === memeNom(p.n)); if (!x) l.push(x = [String(p.n).slice(0, 14), 0]); if (p.s === top) x[1]++; }
+  const la = new Set(pl.map(p => memeNom(p.n)));
+  return [(so ? so[0] : 0) + 1, l.sort((a, b) => b[1] - a[1] || la.has(memeNom(b[0])) - la.has(memeNom(a[0]))).slice(0, MAX_SO)];
+}
+// À partir de la deuxième partie : après une seule, le podium dit déjà tout.
+function tableauSoir({ langue, so, P, moi }) {
+  const x = soir(so), F = self.FolleriesFinition; if (!x || x[0] < 2 || !F?.rangs) return '';
+  return `<section class="${P}carte fx-soir"><h2>${esc(t(langue, 'soir'))}</h2><p>${esc(t(langue, 'soir_texte', { n: x[0] }))}</p>${F.rangs(x[1].map(([n, s]) => ({ n, s, k: memeNom(n) })), { moi: moi && memeNom(moi), nb: n => t(langue, 'victoires', { n, nb: n }) })}</section>`;
+}
+const meneurs = so => { const x = soir(so); if (!x) return null; const v = Math.max(...x[1].map(l => l[1])); return { noms: x[1].filter(l => l[1] === v).map(l => l[0]), v }; };
+
+// ---------- une invitation reçue par texto s'ouvre dans le navigateur : ce lien passe à l'application Android ----------
+/* L'application accepte déjà les adresses du site; Android demande juste de la nommer. Si elle est pas installée, le navigateur
+   revient ici avec « sansapp », et le bouton disparaît. */
+const sansApp = () => /[?&]sansapp\b/.test(location.search);
+function boutonApp({ langue, P, code }) {
+  const ua = navigator.userAgent; if (!/Android/i.test(ua) || /FolleriesApp\/|; wv\)/.test(ua) || !code || location.protocol !== 'https:') return '';
+  if (sansApp()) return `<p class="fx-app">${esc(t(langue, 'app_absente'))}</p>`;
+  const u = location.host + location.pathname.replace(/[^/]*$/, '') + '?c=' + encodeURIComponent(code);
+  return `<a class="${P}btn ${P}clair fx-app" href="${esc(`intent://${u}#Intent;scheme=https;package=io.github.mymanga.folleries;S.browser_fallback_url=${encodeURIComponent('https://' + u + '&sansapp=1')};end`)}">${esc(t(langue, 'app_ouvrir'))}</a>`;
+}
+self.FolleriesGroupe = { soir, victoire, tableauSoir, meneurs, boutonApp, neuf: () => ({ id: rid(), n: 1 }), charger, liste: () => liste, deposer, effacer, voir, pourMoi, aller, lier, t, etatDe, choix };
 })();
