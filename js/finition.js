@@ -129,10 +129,26 @@ function compter(app, nb) {   // les totaux montent, les lignes s'allongent, pui
 function insecables(app) {
   const w = document.createTreeWalker(app, 4); for (let n; (n = w.nextNode());) { const x = n.data, y = x.replace(/ (?=[:;»!?])/g, '\u00a0').replace(/« /g, '«\u00a0'); if (y !== x && !n.parentNode.closest('textarea,script')) n.data = y; }
 }
+// Aucun mot coupé : un nom, un code ou un titre plus large que l'écran rapetisse. L'application Android grossit parfois tout le texte de 30 %,
+// donc on mesure pour vrai au lieu de se fier à la largeur du cell.
+let app_ = null;
+const deborde = e => e.scrollWidth > e.clientWidth + 1;
+function rentrer(app) {
+  app_ = app;
+  for (const e of app.querySelectorAll('h1,h2,.fx-tuile b,.big,[class*="-geant"],[class*="-codegros"],p[class*="-mot"]')) {
+    e.style.fontSize = ''; e.style.overflowWrap = 'normal'; if (!e.clientWidth || !deborde(e)) continue;
+    const s = getComputedStyle(e), m = parseFloat(s.paddingLeft || 0) + parseFloat(s.paddingRight || 0), k = (e.clientWidth - m) / (e.scrollWidth - m); e.style.fontSize = `calc(${s.fontSize} * ${(k * .985).toFixed(3)})`;
+    for (let i = 0, t = parseFloat(s.fontSize) * k; i < 6 && deborde(e); i++) e.style.fontSize = (t *= .92) + 'px';
+  }
+  for (const e of app.querySelectorAll('[class$="-moi-puce"]')) { const m = e.parentNode.querySelector('[class$="-marque"]'); if (!m) continue; m.style.fontSize = e.style.display = ''; if (deborde(e) || deborde(e.parentNode)) m.style.fontSize = '.98em'; if (deborde(e.parentNode)) { m.style.fontSize = '.8em'; e.style.display = 'none'; } }
+  for (const l of app.querySelectorAll('.fx-rangs,.fx-marches')) { l.classList.remove('fx-serre', 'fx-serre2'); const n = [...l.querySelectorAll('.fx-nom')]; n.forEach(e => { e.style.overflowWrap = 'normal'; }); if (n.some(deborde)) l.classList.add('fx-serre'); if (n.some(deborde)) l.classList.add('fx-serre2'); n.forEach(e => { e.style.overflowWrap = ''; }); }
+}
+let attente = 0; const mesurer = () => { cancelAnimationFrame(attente); attente = requestAnimationFrame(() => app_?.isConnected && rentrer(app_)); };
+self.addEventListener?.('resize', mesurer); try { document.fonts?.addEventListener?.('loadingdone', mesurer); } catch {}
 let minuterie = 0;
 /* Après chaque dessin. neuf : c'est un nouvel écran. type : menu, salon, ecrire, vote, montre, points, fin. */
 function apres(app, { neuf, type, nb = String }) {
-  insecables(app); clearTimeout(minuterie); app.classList.remove('fx-anime'); if (!neuf || !bouge()) return;
+  insecables(app); rentrer(app); clearTimeout(minuterie); app.classList.remove('fx-anime'); if (!neuf || !bouge()) return;
   void app.offsetWidth; app.classList.add('fx-anime'); minuterie = setTimeout(() => app.classList.remove('fx-anime'), type === 'fin' ? 4200 : type === 'montre' ? 2600 : 900);
   if (type === 'points') compter(app, nb);
 }

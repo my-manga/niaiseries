@@ -1,17 +1,17 @@
-/* Look de Niaiseries : pancarte de détour, cônes orange et dossard fluo. Tout est sous .nia. */
+/* Look de Niaiseries : pancarte de détour, cônes orange et dossard fluo, sur le turquoise de la page Folleries (couleurs « Soirée »). Tout est sous .nia. */
 :root{color-scheme:light dark}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-.nia{--champ:#fff;--fond:#00706b;--fond2:#00524f;--sur:#fff;
---carte:#ffffff;--encre:#10211f;--doux:#48605d;--trait:#cfe0de;
---cone:#ff7a1a;--noir:#170d02;--fluo:#d8f21a;--err:#b3201a;
+.nia{--champ:#fff;--fond:#19c9b8;--fond2:#0a7d73;--sur:#1d0b45;
+--carte:#ffffff;--encre:#1d0b45;--doux:#5b5180;--trait:#d5d0ea;--bord:#1d0b45;
+--cone:#ff8348;--noir:#1d0b45;--fluo:#d6e83e;--err:#b3201a;--bouton:#1d0b45;--surbouton:#fff;--dessous:#0a7d73;--sous-pale:#0a7d73;--titre-jeu:#1d0b45;--alerte:#8a0f35;
 min-height:100vh;min-height:100dvh;box-sizing:border-box;background:var(--fond);color:var(--sur);font:500 17px/1.45 Overpass,system-ui,sans-serif;
 max-width:none;padding:14px max(16px,calc(50vw - 270px)) 36px;overflow-x:clip}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .nia{--champ:#06302f;--fond:#052b2a;--fond2:#021817;--carte:#0f4442;--encre:#effaf8;--doux:#b4d3cf;--trait:#2b6a66;--err:#ffb0a6}}
-:root[data-theme=dark] .nia{--champ:#06302f;--fond:#052b2a;--fond2:#021817;--carte:#0f4442;--encre:#effaf8;--doux:#b4d3cf;--trait:#2b6a66;--err:#ffb0a6}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .nia{--champ:#190a3d;--fond:#190a3d;--fx-ligne:#a98bff;--fond2:#0d0424;--sur:#fff;--carte:#2f1a63;--encre:#fff;--doux:#c9bdf0;--trait:#6a55ad;--bord:#6a55ad;--sous-pale:#0d0424;--err:#ffb0a6;--bouton:#19c9b8;--surbouton:#1d0b45;--titre-jeu:#19c9b8;--alerte:#ff9a7a}}
+:root[data-theme=dark] .nia{--champ:#190a3d;--fond:#190a3d;--fx-ligne:#a98bff;--fond2:#0d0424;--sur:#fff;--carte:#2f1a63;--encre:#fff;--doux:#c9bdf0;--trait:#6a55ad;--bord:#6a55ad;--sous-pale:#0d0424;--err:#ffb0a6;--bouton:#19c9b8;--surbouton:#1d0b45;--titre-jeu:#19c9b8;--alerte:#ff9a7a}
 .nia *{box-sizing:border-box;min-width:0}
 .nia h1,.nia h2,.nia p,.nia ul,.nia ol{margin:0;padding:0}
 .nia h1,.nia h2,.n-marque,.n-geant,.n-rang{font-family:"Titan One",Overpass,sans-serif;font-weight:400;line-height:1.08}
-.nia h1{font-size:52px;font-size:clamp(46px,14vw,68px);text-shadow:0 4px 0 var(--fond2)}
+.nia h1{font-size:52px;font-size:clamp(46px,14vw,68px);color:var(--titre-jeu)}
 .nia h2{font-size:26px}
 .nia .n-h2{margin:20px 0 12px}
 .n-haut{display:flex;align-items:center;gap:8px;min-height:44px;margin-bottom:12px}
@@ -27,16 +27,16 @@ max-width:none;padding:14px max(16px,calc(50vw - 270px)) 36px;overflow-x:clip}
 .n-carte h2+p,.n-carte p+p{margin-top:8px}
 .n-pile{display:grid;gap:12px;margin:14px 0}
 .n-duo{display:flex;gap:10px;margin-top:12px}.n-duo>*{flex:1 1 0}
-.n-btn{display:block;white-space:normal;width:100%;min-height:56px;padding:12px 18px;border:3px solid var(--noir);border-radius:16px;background:var(--cone);color:var(--noir);font:900 18px/1.2 Overpass,system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 0 var(--noir);touch-action:manipulation}
+.n-btn{display:block;white-space:normal;width:100%;min-height:56px;padding:12px 18px;border:3px solid var(--bouton);border-radius:16px;background:var(--bouton);color:var(--surbouton);font:900 18px/1.2 Overpass,system-ui,sans-serif;cursor:pointer;box-shadow:0 5px 0 var(--dessous);touch-action:manipulation}
 .n-carte .n-btn,.n-carte .n-inviter{margin-top:14px}
 .n-duo .n-btn{margin-top:0}
-.n-btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--noir)}
+.n-btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--dessous)}
 .n-btn:disabled{opacity:.45;cursor:not-allowed}
-.n-pale{background:#fff;color:var(--noir)}
-.n-sel{background:var(--fluo);color:var(--noir)}
+.n-pale{background:var(--carte);color:var(--encre);border-color:var(--bord);--dessous:var(--sous-pale)}
+.n-sel{background:var(--fluo);color:var(--noir);border-color:var(--noir)}
 .n-clair{background:transparent;color:inherit;border-color:currentColor;box-shadow:none}
 .n-petit{width:auto;min-height:44px;padding:8px 14px;font-size:16px;border-width:2px;border-radius:12px}
-.nia :focus-visible{outline:4px solid var(--fluo);outline-offset:2px}
+.nia :focus-visible{outline:4px solid var(--sur);outline-offset:2px}
 .n-carte :focus-visible{outline-color:var(--cone)}
 .nia label,.nia legend{display:block;font-weight:700;margin:14px 0 6px;padding:0}
 .nia input,.nia textarea{display:block;width:100%;padding:12px 14px;border:3px solid var(--trait);border-radius:12px;background:var(--champ);color:var(--encre);font:700 19px/1.35 Overpass,system-ui,sans-serif;resize:none}
@@ -79,7 +79,7 @@ button.n-bulle{min-height:60px;cursor:pointer;touch-action:manipulation}
 .n-bulle.n-sel,.n-bulle.n-gagne{background:var(--fluo);color:var(--noir)}
 .n-bulle.n-sel::after,.n-bulle.n-gagne::after{border-top-color:var(--fluo)}
 .n-bulles+.n-btn{margin-top:28px}
-.n-tienne{background:transparent;color:var(--sur);box-shadow:inset 0 0 0 2px var(--trait)}
+.n-tienne{background:transparent;color:var(--sur);box-shadow:inset 0 0 0 2px currentColor}
 .n-tienne::after{display:none}.n-tienne small{font-size:15px}
 .n-par{margin-top:4px!important;font-weight:700}.n-votes{font-size:15px}
 .n-ruban{display:block;font:400 17px/1.2 "Titan One",Overpass,sans-serif;margin-bottom:6px}
@@ -93,7 +93,7 @@ button.n-bulle{min-height:60px;cursor:pointer;touch-action:manipulation}
 .n-inviter{text-align:center}
 #n-qr{width:230px;margin:0 auto 12px;background:#fff;padding:14px;border-radius:14px;border:3px solid var(--noir)}#n-qr svg{display:block;width:100%;height:auto}
 .n-inviter p{overflow-wrap:anywhere}
-.n-geant{font-size:46px;overflow-wrap:anywhere;color:var(--fluo)}
+.n-geant{font-size:46px;overflow-wrap:anywhere;color:var(--titre-jeu)}
 .nia .n-codegros{color:var(--noir);background:var(--fluo);border-radius:12px;text-align:center;padding:12px 6px 9px;margin-top:14px;font-size:32px;letter-spacing:1px}
 .n-passe{text-align:center;padding:60px 0 50px;font-size:19px;font-weight:700}
 .n-passe .n-geant{margin:12px 0 20px}
@@ -121,7 +121,7 @@ button.n-bulle{min-height:60px;cursor:pointer;touch-action:manipulation}
 .n-marque,.n-haut .n-btn{flex:none}
 .nia [aria-busy=true]{opacity:.6}
 /* finition commune : les couleurs de Niaiseries */
-.nia{--fx-accent:var(--fluo);--fx-sur-accent:var(--noir);--fx-carte:var(--carte);--fx-encre:var(--encre);--fx-creux:color-mix(in srgb,var(--encre) 8%,var(--carte));--fx-sol:var(--fond);--fx-alerte:#ffb02e;--fx-titre:"Titan One",Overpass,sans-serif}
+.nia{--fx-accent:var(--fluo);--fx-sur-accent:var(--noir);--fx-carte:var(--carte);--fx-encre:var(--encre);--fx-creux:color-mix(in srgb,var(--encre) 8%,var(--carte));--fx-sol:var(--fond);--fx-alerte:var(--alerte);--fx-titre:"Titan One",Overpass,sans-serif}
 .n-petithero .n-raton{width:min(150px,40vw);margin-bottom:0}.nia .n-petithero{padding-bottom:6px}
 .n-votes{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:8px!important}.n-votes-n{font-weight:900}
 .n-par{display:flex;flex-wrap:wrap;align-items:center;gap:6px}

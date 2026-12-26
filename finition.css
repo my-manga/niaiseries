@@ -1,5 +1,6 @@
 /* Finition commune aux jeux de Folleries (voir js/finition.js). Copie exacte dans chaque jeu.
-   Couleurs à donner par le jeu : --fx-accent, --fx-sur-accent, --fx-carte, --fx-encre, --fx-doux, --fx-creux, --fx-trait, --fx-titre, --fx-rayon. */
+   Couleurs à donner par le jeu : --fx-accent, --fx-sur-accent, --fx-carte, --fx-encre, --fx-doux, --fx-creux, --fx-trait, --fx-titre, --fx-rayon,
+   et au besoin --fx-ligne : la barre des autres joueurs dans le pointage. */
 .fx{--noir-fx:#1a1016;-webkit-tap-highlight-color:transparent}
 .fx button,.fx a,.fx summary{-webkit-user-select:none;user-select:none}
 .fx :where(ul.fx-gang,ol.fx-rangs,ol.fx-marches){list-style:none;margin:0;padding:0}
@@ -23,8 +24,8 @@
 /* pointage */
 .fx .fx-rangs{position:relative;display:grid;gap:7px;margin-top:14px}
 .fx .fx-rangs li{position:relative;isolation:isolate;display:flex;align-items:center;gap:9px;min-height:48px;padding:7px 12px 7px 10px;border-radius:13px;background:var(--fx-creux);color:var(--fx-encre);font-weight:700;overflow:hidden;box-shadow:none}
-.fx-ligne{position:absolute;inset:0 auto 0 0;z-index:-1;min-width:0;background:var(--fx-accent);opacity:.32;border-radius:inherit}
-.fx .fx-tete .fx-ligne{opacity:.85}
+.fx-ligne{position:absolute;inset:0 auto 0 0;z-index:-1;min-width:0;background:var(--fx-ligne,var(--fx-accent));opacity:.32;border-radius:inherit}
+.fx .fx-tete .fx-ligne{background:var(--fx-accent);opacity:.85}
 .fx .fx-rangs .fx-tete{color:var(--fx-sur-accent)}
 .fx .fx-rangs .fx-moi{box-shadow:inset 0 0 0 3px var(--fx-encre)}.fx .fx-rangs .fx-tete.fx-moi{box-shadow:inset 0 0 0 3px var(--fx-sur-accent)}
 .fx-rang{flex:0 0 1.15em;font:400 19px/1 var(--fx-titre);text-align:center}
@@ -32,13 +33,17 @@
 .fx-plus{flex:none;background:var(--noir-fx);color:#fff;border-radius:9px;padding:3px 8px;font-size:15px;line-height:1.2;white-space:nowrap}
 .fx-tot{flex:none;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
 
+/* texte grossi par le cell : la ligne se tasse avant de couper un nom */
+.fx .fx-serre li{gap:6px}.fx .fx-rangs.fx-serre li{font-size:.86em;padding-inline:8px 10px}.fx-serre .fx-plus{font-size:.88em;padding:2px 6px}.fx-serre .fx-rang{font-size:1.05em}.fx-marches.fx-serre .fx-nom{font-size:.86em}
+.fx .fx-rangs.fx-serre2 li{flex-wrap:wrap}.fx-rangs.fx-serre2 .fx-nom{flex:1 1 60%}.fx-rangs.fx-serre2 .fx-plus{margin-left:auto}.fx-rangs.fx-serre2 .fx-tot:nth-child(5){margin-left:auto}.fx-marches.fx-serre2 .fx-nom{font-size:.72em}
+
 /* podium */
 .fx-podium{text-align:center}
 .fx .fx-marches{display:flex;align-items:flex-end;justify-content:center;gap:8px;max-width:440px;margin:6px auto 0}
 .fx-marches li{flex:1 1 0;max-width:150px;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
 .fx-couronne{width:46px;margin-bottom:-13px;z-index:1;transform:rotate(-7deg)}
 .fx-m1 .fx-gros{width:78px;height:78px;font-size:34px}
-.fx-marches .fx-nom{font-weight:900;font-size:17px;line-height:1.1;overflow-wrap:anywhere;margin-top:4px}
+.fx-marches .fx-nom{max-width:100%;font-weight:900;font-size:17px;line-height:1.1;overflow-wrap:anywhere;margin-top:4px}
 .fx-marches .fx-tot{font-size:16px}
 .fx-marche{align-self:stretch;display:grid;place-items:start center;margin-top:5px;padding-top:10px;border:4px solid var(--noir-fx);border-bottom:0;border-radius:14px 14px 0 0;background:var(--fx-carte);color:var(--fx-encre);font:400 34px/1 var(--fx-titre)}
 .fx-m1 .fx-marche{height:128px;background:var(--fx-accent);color:var(--fx-sur-accent);font-size:52px}.fx-m2 .fx-marche{height:90px}.fx-m3 .fx-marche{height:62px;font-size:28px}
@@ -50,7 +55,7 @@
 .fx-tuiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}
 .fx .fx-tuile{display:flex;align-items:center;gap:10px;min-height:66px;margin:0;padding:10px 12px;text-align:left;font-size:16px;line-height:1.15}
 .fx .fx-tuile svg{flex:none;width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
-.fx-tuile svg .p{fill:currentColor;fill-opacity:.22}
+.fx .fx-tuile span{max-width:100%}.fx-tuile svg .p{fill:currentColor;fill-opacity:.22}
 .fx .fx-tuile b{display:block;font-weight:900}.fx .fx-tuile small{display:block;margin-top:2px;font-size:13px;font-weight:600;line-height:1.2;opacity:.86}
 .fx .fx-large{flex-direction:column;justify-content:center;gap:8px;min-height:136px;text-align:center;font-size:19px}
 .fx .fx-large svg{width:52px;height:52px}.fx .fx-large small{font-size:14px}
