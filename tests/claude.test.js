@@ -26,7 +26,7 @@ const att = async (f, m) => { for (let i = 0; i < 100; i++) { if (f()) return; a
   for (let i = 1; i <= 4; i++) {
     for (const x of [a, b, c]) { await att(() => x.q('#n-rep') && x.t().includes(`Phrase ${i} de 4`), 'écrire ' + i); x.form('f-rep', { 'n-rep': '<b>x</b> ' + no++ }); }
     for (const x of [a, b, c]) { await att(() => x.q('[data-a=voter]'), 'voter'); assert(!x.q('.n-rep b'), 'HTML échappé'); x.tap('voter'); }
-    await att(() => a.t().includes('Qui a écrit'), 'dévoile'); while (!a.t().includes('Total :')) { a.tap('h_passer'); await dors(20); } a.tap('h_passer');
+    await att(() => a.t().includes('Qui a écrit'), 'dévoile'); while (!/Total\s:/.test(a.t())) { a.tap('h_passer'); await dors(20); } a.tap('h_passer');
   }
   await att(() => c.q('.n-gagnant'), 'fin'); console.log('page Claude : OK,', c.q('.n-gagnant').textContent);
   const d = page(['fr-CA', 'en-CA']); assert(d.t().includes('English')); d.tap('langue', 'en-CA'); assert(d.t().includes('Sillies')); d.tap('f_un'); d.tap('ajouter'); d.form('f-noms', { 'n-j0': 'A', 'n-j1': 'B', 'n-j2': 'C' }); assert(d.t().includes('Test ')); console.log('deuxième langue sans toucher au code : OK'); process.exit();
