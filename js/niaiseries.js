@@ -9,8 +9,8 @@ const SITE_PUBLIC = 'https://my-manga.github.io/niaiseries/';
 const FOLLERIES = 'https://my-manga.github.io/folleries/';   // la page qui mène à tous les jeux
 
 const F = self.FolleriesFinition;
-// La pause de l'hôte (js/pause.js). Sans ce fichier (page gardée d'une vieille version), le jeu marche sans pause.
-const Z = self.FolleriesPause || { bouton: () => '', bandeau: () => '', arreter() {}, repartir() {}, signaler() {}, court: () => '' };
+// Pause, « Je reviens » et rythme (js/temps.js). Sans ce fichier (page gardée d'une vieille version), le jeu marche comme avant.
+const Z = self.FolleriesTemps || { bouton: () => '', bandeau: () => '', arreter() {}, repartir() {}, signaler() {}, court: () => '', reviens: () => '', parti: () => '', partis: () => '', rythme: () => 'n', choisir: r => r, temps: (H, n) => n, choixRythme: () => '', ligneRythme: () => '' };
 // Page gardée d'une vieille version avec des fichiers neufs (le quart d'heure après une mise en ligne) : on relit la page une fois.
 if (!F) { let deja = 1; try { deja = sessionStorage.getItem('relue'); sessionStorage.setItem('relue', '1'); } catch {} if (!deja) fetch(location.pathname, { cache: 'reload' }).then(() => location.reload(), () => {}); }
 const lire = (k, max) => { try { const v = JSON.parse(localStorage.getItem(JEU + '-' + k)); return v && (!max || Date.now() - v.ts < max) ? v.v : null; } catch { return null; } };
@@ -88,14 +88,14 @@ function changerJeu(id) {   // id null : l'hôte passe par la page Folleries pou
   aller('change', { va: 'va_hote' }); setTimeout(() => G.aller(id || 'folleries'), 1300);   // le temps que la gang l'apprenne
 }
 function suivreGang(x) {
-  G.deposer({ jeu: x.j, role: 'j', c: J.code, n: J.nom, k: J.k, gr: { id: x.g, n: x.n } });
+  G.deposer({ jeu: x.j, role: 'j', c: J.code, n: J.nom, k: J.k, ab: J.ab, gr: { id: x.g, n: x.n } });
   const avant = salle; essai++; garder('joueur', null); actif(''); salle = lien = J = null;
   aller('change', { va: 'va_joueur' }); avant?.leave().catch(() => {}); setTimeout(() => G.aller(x.j), 500 + Math.random() * 500);
 }
 function demarrerSuite(s) {
   S.cat = CATEGORIES.includes(s.cat) ? s.cat : 'a'; if (s.n) S.nom = s.n;
   if (s.role === 'u') { G.effacer(); S.so = G.soir(s.so); S.gang = s.gang.slice(0, M.MAX_JOUEURS); return GESTES.f_un(); }
-  if (s.role === 'j') return joindre(s.c, s.n, { k: s.k, gr: s.gr, suite: 1 });
+  if (s.role === 'j') return joindre(s.c, s.n, { k: s.k, gr: s.gr, ab: s.ab, suite: 1 });
   ouvrir(s.n, null, s.role === 't', s);
 }
 const vueChange = va => `<div class="n-hero">${RATON(brut('mascotte'))}<h2>${gt(va)}</h2><p>${gt(va + '2')}</p></div>`;
@@ -107,7 +107,7 @@ function dessiner() {
   if ((S.sur === 'f' || S.sur === 'c' && !enCours()) && phase !== dernierePhase) S.sur = false;   // la question du retour à Folleries reste pas ouverte d'un écran à l'autre
   if (phase !== dernierePhase) { neufA = Date.now(); if (S.v === 'jeu') S.err = ''; }
   const gens = S.v === 'jeu' ? J?.hs?.pl : S.v === 'tele' ? HE.pl : S.v === 'un' ? L.pl : null; if (gens?.length) F.gang(gens.map(p => p.n));
-  const vue = S.v === 'jeu' ? vueJeu() : S.v === 'tele' ? vueTele(HE) : (VUES[S.v] || VUES.accueil)();
+  const vue = S.v === 'jeu' ? vueJeu() + bReviens() : S.v === 'tele' ? vueTele(HE) : (VUES[S.v] || VUES.accueil)();
   app.classList.toggle('n-tele', S.v === 'tele');
   if (vue !== dernier) {
     const y = self.scrollY, f = document.activeElement?.dataset?.a ? [document.activeElement.dataset.a, document.activeElement.dataset.i] : null;
@@ -136,6 +136,7 @@ const pouls = s => { const moi = J && s.pl.find(p => p.k === J.k), der = s.st >=
   n: s.pl.filter(p => !p.g).length, t: s.pz ? 99 : s.t, tm: s.tm, m: s.m, qn: s.qn, etape: s.st, moi: !!moi, fini: !!moi?.ok,
   gagnante: s.ph === 'devoile' && der && s.rv?.some(x => x.g && !x.m), suspense: false, double_: F.t(langue, 'double'), final_: F.t(langue, 'finale') }; };
 function direct(s) {   // ce qui bouge chaque seconde, sans redessiner
+  if (J?.ab) return;   // il est parti un moment : pas de son ni de vibration
   const mettre = (k, x) => app.querySelectorAll(`[data-l="${k}"]`).forEach(e => { if (e.textContent !== x) e.textContent = x; });
   const la = s.pl.filter(p => !p.g && !p.w), faits = la.filter(p => p.ok).length;
   mettre('t', s.pz ? Z.court(langue) : brut('reste', { n: s.t })); app.classList.toggle('fx-gele', !!s.pz); Z.signaler(s.g, s.pz);
@@ -253,6 +254,9 @@ const autreVersion = () => { const l = H.pl.filter(p => p.ov && !p.g).map(p => p
 const seul = () => H && !H.pz && !['salon', 'fin'].includes(H.ph) && !H.mq && !H.pl.some(p => !p.g && p.k !== H.moi?.k) ? message('manque', 'seul_texte') : '';
 const arretable = () => !!H && !H.pz && !['salon', 'fin'].includes(H.ph);
 const bPause = () => arretable() ? Z.bouton(langue, 'n-btn n-petit n-clair') : '';
+const dansPartie = () => !!J?.hs && !H && !['salon', 'fin', 'ferme'].includes(J.hs.ph) && J.hs.pl.some(p => p.k === J.k);
+const bReviens = () => dansPartie() && !J.ab ? Z.reviens(langue, 'n-btn n-petit n-clair') : '';
+const surPartis = s => s.pz ? '' : Z.partis(langue, s.pl.filter(p => p.ab).map(p => p.n));
 const surPause = s => s.pz ? Z.bandeau(langue, { hote: !!H, absents: s.pl.filter(p => p.g).map(p => p.n), cls: 'n-btn' }) : '';
 const message = (a, b, v, boutons = '') => `<section class="n-carte"><h2>${t(a, v)}</h2><p>${t(b, v)}</p>${boutons}</section>`;
 
@@ -261,11 +265,12 @@ function vueJeu() {
   const reste = J.fin && !H ? vueFin(J.fin, k) : ''; let tete = haut(`<span class="n-moi-puce">${esc(J.nom)}</span>${S.sur ? '' : bPause() + btn('sur', 'quitter', 'n-petit n-clair')}`) + confirmation();
   if (s && s.ph !== 'ferme' && !H && s.ver !== VERSION) tete += `<div class="n-carte n-sur"><p>${t('version_j')}</p>${btn('recharger', 'b_recharger')}</div>`;
   if (H) tete += autreVersion() + seul();
-  if (s?.pz) tete += surPause(s);
+  if (s?.pz) tete += surPause(s); else if (s && !J.ab && s.ph !== 'ferme') tete += surPartis(s);
   if (s?.va || !s && J.va && Date.now() - J.va < 600000) return haut(retour()) + vueChange('va_joueur') + reste;
   if (!s && reste) return tete + reste + `<p class="n-dit">${t('fin_seule')}</p><div class="n-pile">${versFolleries()}</div>`;
   if (!s) return tete + (J.trouve ? message('hote_parti', 'hote_parti2') : message('introuvable', 'introuvable2', { code: J.code }, `<div class="n-pile">${btn('reessayer', 'b_reessayer')}${btn('autre_code', 'b_autre', 'n-pale')}</div>`));
   if (s.ph === 'ferme') return haut(retour()) + message('fermee', reste ? 'fin_seule' : 'accroche') + reste;
+  if (J.ab) return tete + Z.parti(langue, 'n-btn');
   const moi = s.pl.find(p => p.k === k), refus = s.ref?.[k];
   if (!moi && refus === 'nom') return tete + message('nom_pris', 'nom_pris2', { nom: J.nom }, btn('autre_code', 'b_autre_nom'));
   if (!moi && refus) return tete + message('plein', 'plein2');
@@ -273,7 +278,7 @@ function vueJeu() {
   if (moi.w && s.ph !== 'points' && s.ph !== 'fin') return tete + `<div class="n-hero">${RATON(brut('mascotte'))}<h2>${t(s.qn < s.tot ? 'prochaine' : 'prochaine_partie')}</h2></div>`;
   const hote = H && (s.ph === 'ecrit' || s.ph === 'vote' || s.ph === 'devoile') ? `<div class="n-hote">${btn('h_passer', 'b_passer', 'n-petit n-clair')}</div>` : '';
   switch (s.ph) {
-  case 'salon': return tete + (H ? salonHote(s) : `<div class="n-hero">${RATON(brut('mascotte'))}<h2>${t('salon_attente')}</h2><p>${t('salon_attente2')}</p><p>${t('categorie')} : <b>${t('cat_' + (s.k || 'a'))}</b></p></div>${puces(s.pl)}${enChemin(s)}${regles()}`);
+  case 'salon': return tete + (H ? salonHote(s) : `<div class="n-hero">${RATON(brut('mascotte'))}<h2>${t('salon_attente')}</h2><p>${t('salon_attente2')}</p><p>${t('categorie')} : <b>${t('cat_' + (s.k || 'a'))}</b></p>${Z.ligneRythme(langue, s.ry)}</div>${puces(s.pl)}${enChemin(s)}${regles()}`);
   case 'ecrit':
     if ((moi.ok || J.my[s.r]) && J.edite !== s.r) return `${tete}${etiquette(s)}${pancarte(s.q, J.my[s.r])}${minuterie()}<section class="n-carte fx-envoye">${COCHE}<h2>${t('envoyee')}</h2><p data-l="rep"></p>${quiReste(s)}${btn('modifier', 'b_changer', 'n-pale')}</section>${hote}`;
     return `${tete}${etiquette(s)}${pancarte(s.q)}${minuterie()}${formulaire()}${hote}`;
@@ -294,12 +299,12 @@ function salonHote(s) {
 ${R.surClaude ? `<p>${t('salon_prive')}</p>` : `<div class="n-inviter"><div id="n-qr" role="img" aria-label="${t('qr')}"></div><p>${t('salon_qr', { site: '|' }).replace('|', F.site(FOLLERIES.replace(/^https?:\/\//, '')))}</p></div>`}
 <p class="n-geant n-codegros">${esc(H.c)}</p>${R.surClaude || H.tele ? '' : btn('inviter', S.copie ? 'copie' : 'b_inviter', 'n-pale')}</section>
 ${puces(s.pl)}${enChemin(s)}<p class="n-dit">${t('joueurs_n', { n })}. ${manque > 0 ? t('encore_n', { n: manque }) : t('salon_pret')}</p>
-<div class="n-reglages">${choixLongueur('h_long', H.tot)}${choixCategorie('h_cat', H.cat)}</div><div class="n-surfond"></div>${`<div class="fx-pied">${btn('h_partir', 'b_partir', '', manque > 0 ? 'disabled' : '')}</div>`}${jeux()}
+<div class="n-reglages">${choixLongueur('h_long', H.tot)}${choixCategorie('h_cat', H.cat)}${Z.choixRythme(langue, 'n-', H.ry)}</div><div class="n-surfond"></div>${`<div class="fx-pied">${btn('h_partir', 'b_partir', '', manque > 0 ? 'disabled' : '')}</div>`}${jeux()}
 <p class="n-dit">${t(H.tele ? 'garder_tele' : 'garder_cell')}</p>`;
 }
 // L'écran télé : il tient la partie et montre tout, mais il joue pas.
 function vueTele(s) {
-  const tete = haut(`<span class="n-moi-puce">${t('code_de', { code: H.c })}</span>${S.sur ? '' : bPause() + btn('sur', 'quitter', 'n-petit n-clair')}`) + confirmation() + autreVersion() + seul() + surPause(s);
+  const tete = haut(`<span class="n-moi-puce">${t('code_de', { code: H.c })}</span>${S.sur ? '' : bPause() + btn('sur', 'quitter', 'n-petit n-clair')}`) + confirmation() + autreVersion() + seul() + surPause(s) + surPartis(s);
   const passer = `<div class="n-hote">${btn('h_passer', 'b_passer', 'n-petit n-clair')}</div>`;
   const gang = F.puces(s.pl.map(p => ({ n: p.n, absent: p.g, fait: p.ok, attend: !p.ok })), 'n-puces');
   switch (s.ph) {
@@ -321,7 +326,7 @@ async function ouvrir(nom, reprise, tele, ap) {
   const n = ++essai;
   aller('attente', { msg: 'ouverture' });
   reprisA = reprise ? Date.now() : 0;
-  H = reprise ? reprise.H : { g: rid(), c: '', ph: 'salon', pl: [], no: 0, r: 0, qn: 0, tot: 7, phrases: [], rep: {}, votes: {}, choix: [], rv: [], st: 0, t: 0, tm: 1, bons: [], ref: {}, cat: S.cat || 'a', ...(tele ? { tele: 1 } : { moi: { k: ap?.k || rid(), n: nom } }) };
+  H = reprise ? reprise.H : { g: rid(), c: '', ph: 'salon', pl: [], no: 0, r: 0, qn: 0, tot: 7, phrases: [], rep: {}, votes: {}, choix: [], rv: [], st: 0, t: 0, tm: 1, bons: [], ref: {}, cat: S.cat || 'a', ry: Z.rythme(), ...(tele ? { tele: 1 } : { moi: { k: ap?.k || rid(), n: nom } }) };
   J = reprise ? reprise.J : tele ? null : { k: H.moi.k, nom, my: {}, vote: {}, trouve: true }; if (J) J.hs = null; HE = etat();
   if (G) H.gr ||= ap?.gr || G.neuf(); if (ap) H.so = G?.soir(ap.so); if (ap) H.att = { l: ap.pl || [], fin: Date.now() + 45000 };
   for (let i = 0; ; i++) {
@@ -351,14 +356,15 @@ function recevoir() {
   }
   // Les joueurs connus d'abord, pour qu'un nouveau venu prenne pas la place ou le nom de quelqu'un.
   const grace = Date.now() - reprisA < 30000;   // cet appareil vient d'être rechargé : il entend encore personne, mais la gang est pas partie
-  for (const pl of H.pl) pl.g = vus.has(pl.k) || grace && !pl.g ? 0 : 1;
+  for (const pl of H.pl) { const v = vus.get(pl.k); pl.g = v ? (v.ab ? 1 : 0) : grace && !pl.g ? 0 : 1; if (v) pl.ab = v.ab ? 1 : 0; }   // ab : « Je reviens »
   if (H.ph === 'salon') H.pl = H.pl.filter(p => !p.g);
   H.ref = {};
   for (const x of vus.values()) {
     let pl = H.pl.find(p => p.k === x.k);
+    if (!pl && x.ab) continue;   // sorti de la liste pendant qu'il était parti : il rembarque en revenant
     if (!pl) {
       const meme = H.pl.find(p => cleNom(p.n) === cleNom(x.n));
-      if (meme && !meme.g && !vus.get(meme.k)?.coupe) { H.ref[x.k] = 'nom'; continue; }
+      if (meme && (!meme.g && !vus.get(meme.k)?.coupe || meme.ab && vus.has(meme.k))) { H.ref[x.k] = 'nom'; continue; }
       if (meme) { pl = meme; pl.k = x.k; pl.g = 0; }
       else {
         if (H.pl.filter(p => !p.g).length >= M.MAX_JOUEURS) { H.ref[x.k] = 'plein'; continue; }
@@ -393,22 +399,22 @@ function tic() {
 function finir() { if (H.ph === 'fin') return; H.ph = 'fin'; H.mq = 0; if (G) H.so = G.victoire(H.so, H.pl); pousser(); }
 function nouvelleManche() {
   if (H.qn >= H.tot) { H.bons = H.bons.sort((a, b) => b.v - a.v).slice(0, 5); return finir(); }
-  H.qn++; H.r++; Object.assign(H, { ph: 'ecrit', tr: 0, rep: {}, votes: {}, choix: [], rv: [], st: 0 }); H.t = H.tm = T_ECRIRE;
+  H.qn++; H.r++; Object.assign(H, { ph: 'ecrit', tr: 0, rep: {}, votes: {}, choix: [], rv: [], st: 0 }); H.t = H.tm = Z.temps(H, T_ECRIRE, 'e');
   H.pl.forEach(p => { p.d = 0; p.x = 0; }); pousser();
 }
 function suite() {
   const q = H.phrases[H.qn - 1];
   if (H.ph === 'ecrit') {
     H.choix = M.construire(q, H.rep, x => C.corriger(x, H.pl.map(p => p.n)));
-    if (H.choix.length) { H.ph = 'vote'; H.t = H.tm = T_VOTER; } else { H.rv = []; H.ph = 'points'; H.t = H.tm = T_POINTS; }
+    if (H.choix.length) { H.ph = 'vote'; H.t = H.tm = Z.temps(H, T_VOTER, 'v'); } else { H.rv = []; H.ph = 'points'; H.t = H.tm = Z.temps(H, T_POINTS, 'l'); }
   } else if (H.ph === 'vote') {
     const d = M.depouiller(H.choix, H.votes, M.multDe(H.qn, H.tot)), nom = id => H.pl.find(p => p.id === id)?.n || '?';
     H.pl.forEach(p => { p.d = d.delta[p.id] || 0; });
     H.rv = d.rv.map(x => ({ ...x, by: x.by.map(nom), f: x.f.map(nom) }));
-    H.et = etapes(H.rv); H.st = 0; H.ph = 'devoile'; H.t = H.et.length > 1 ? T_ETAPE : T_GAGNANTE;
+    H.et = etapes(H.rv); H.st = 0; H.ph = 'devoile'; H.t = Z.temps(H, H.et.length > 1 ? T_ETAPE : T_GAGNANTE, 'l');
   } else if (H.ph === 'devoile') {
-    if (H.st < H.et.length - 1) { H.st++; H.t = H.st === H.et.length - 1 ? T_GAGNANTE : T_ETAPE; }
-    else { H.pl.forEach(p => { p.s += p.d; }); noter(H.bons, H.rv, q.p); H.ph = 'points'; H.t = H.tm = T_POINTS; }
+    if (H.st < H.et.length - 1) { H.st++; H.t = Z.temps(H, H.st === H.et.length - 1 ? T_GAGNANTE : T_ETAPE, 'l'); }
+    else { H.pl.forEach(p => { p.s += p.d; }); noter(H.bons, H.rv, q.p); H.ph = 'points'; H.t = H.tm = Z.temps(H, T_POINTS, 'l'); }
   } else if (H.ph === 'points') return nouvelleManche();
   pousser();
 }
@@ -417,8 +423,8 @@ const etapes = rv => { const e = []; const z = rv.filter(x => !x.f.length).lengt
 const noter = (bons, rv, q) => { for (const x of rv) if (x.g && !x.m) bons.push({ q, t: x.t, by: x.by, v: x.f.length }); };
 const meilleure = rv => { const x = rv.filter(x => x.g).sort((a, b) => a.m - b.m)[0]; return x && { t: x.t, by: x.by, m: x.m }; };
 function etat() {
-  const s = { c: H.c, ver: VERSION, g: H.g, k: H.cat, ph: H.ph, r: H.r, qn: H.qn, tot: H.tot, m: M.multDe(H.qn, H.tot), t: Math.max(0, H.t), tm: H.tm, ...(H.pz && { pz: 1 }),
-    pl: H.pl.map(p => ({ k: p.k, n: p.n, s: p.s, d: p.d, ...(p.g && { g: 1 }), ...((H.ph === 'ecrit' ? H.rep[p.id] && !p.e : H.ph === 'vote' && H.votes[p.id] !== undefined) && { ok: 1 }), ...(p.x && { x: 1 }), ...(H.ph === 'vote' && H.choix.some(c => c.by.includes(p.id)) && { i: H.choix.findIndex(c => c.by.includes(p.id)) }), ...(p.r0 > H.r && H.ph !== 'salon' && { w: 1 }) })) };
+  const s = { c: H.c, ver: VERSION, g: H.g, k: H.cat, ph: H.ph, r: H.r, qn: H.qn, tot: H.tot, m: M.multDe(H.qn, H.tot), t: Math.max(0, H.t), tm: H.tm, ry: H.ry || 'n', ...(H.pz && { pz: 1 }),
+    pl: H.pl.map(p => ({ k: p.k, n: p.n, s: p.s, d: p.d, ...(p.g && { g: 1 }), ...(p.g && p.ab && { ab: 1 }), ...((H.ph === 'ecrit' ? H.rep[p.id] && !p.e : H.ph === 'vote' && H.votes[p.id] !== undefined) && { ok: 1 }), ...(p.x && { x: 1 }), ...(H.ph === 'vote' && H.choix.some(c => c.by.includes(p.id)) && { i: H.choix.findIndex(c => c.by.includes(p.id)) }), ...(p.r0 > H.r && H.ph !== 'salon' && { w: 1 }) })) };
   if (Object.keys(H.ref).length) s.ref = H.ref;
   if (H.ph !== 'salon' && H.ph !== 'fin') s.q = H.phrases[H.qn - 1].p;
   if (H.ph === 'vote') s.o = H.choix.map(c => c.t);
@@ -446,7 +452,7 @@ function piger(n, cat) { const x = M.piger(M.deCategorie(D().phrases, cat), n, l
 async function joindre(code, nom, avant) {
   const n = ++essai;
   aller('attente', { msg: 'connexion', code });
-  J = { code, nom, g: avant?.g, k: avant?.k || rid(), my: avant?.my || {}, vote: avant?.vote || {}, brouillon: avant?.brouillon, gr: avant?.gr, hs: null, trouve: false };
+  J = { code, nom, g: avant?.g, k: avant?.k || rid(), my: avant?.my || {}, vote: avant?.vote || {}, brouillon: avant?.brouillon, gr: avant?.gr, ab: avant?.ab, hs: null, trouve: false };
   try { const x = await R.joindre(JEU, code, 'joueur'); if (n !== essai) return x.leave(); salle = x; }
   catch (e) { if (n !== essai) return; J = null; actif(''); return aller('joindre', { code, nom, err: e?.code === 'module' ? 'e_module' : 'e_joindre' }); }
   const moi = J; actif('j'); garderJ();
@@ -468,11 +474,11 @@ async function joindre(code, nom, avant) {
   });
   // On renvoie aussi ce qu'on avait déjà répondu : utile après un rechargement de la page.
   const der = o => { const r = Math.max(0, ...Object.keys(o).map(Number)); return r ? [r, o[r]] : null; };
-  salle.presence({ r: 'j', k: J.k, n: nom, ver: VERSION, d: Date.now(), g: J.g || null, a: der(J.my), v: der(J.vote) }).catch(() => {});
+  salle.presence({ r: 'j', k: J.k, n: nom, ver: VERSION, d: Date.now(), ...(J.ab && { ab: 1 }), g: J.g || null, a: der(J.my), v: der(J.vote) }).catch(() => {});
   setTimeout(() => { if (J === moi && !J.trouve && S.v === 'attente') { S.v = 'jeu'; dessiner(); } }, avant?.suite ? 40000 : 10000);
   eveil();
 }
-const garderJ = () => { if (J && !H) garder('joueur', { code: J.code, nom: J.nom, g: J.g, k: J.k, gr: J.gr, my: J.my, vote: J.vote, brouillon: J.brouillon }); };
+const garderJ = () => { if (J && !H) garder('joueur', { code: J.code, nom: J.nom, g: J.g, k: J.k, gr: J.gr, ab: J.ab, my: J.my, vote: J.vote, brouillon: J.brouillon }); };
 function envoyer(patch) { garderJ(); if (H) { Object.assign(H.moi, patch); recevoir(); } else salle?.presence(patch).catch(() => {}); }
 function repondre(texte) {
   const s = J.hs; J.my = { [s.r]: texte }; J.edite = 0; J.brouillon = null;
@@ -481,7 +487,7 @@ function repondre(texte) {
 }
 // Le temps achève : ce qui est écrit part tout seul.
 function envoiAuto(s) {
-  if (s.pz) return;
+  if (s.pz || J.ab) return;
   if (s.ph !== 'ecrit' || s.t > 2 || J.brouillon?.r !== s.r || !J.brouillon.t.trim()) return;
   if (J.edite === s.r || !s.pl.find(p => p.k === J.k)?.ok) repondre(J.brouillon.t.trim());
 }
@@ -553,6 +559,9 @@ const GESTES = {
   h_partir: partir,
   // Pendant l'écriture, on laisse 2 s pour que ce qui est commencé parte. Un deuxième toucher coupe pas ça.
   pause() { if (!arretable()) return; Z.arreter(H); pousser(); },
+  reviens() { if (!dansPartie()) return; J.ab = 1; S.sur = false; garderJ(); salle?.presence({ ab: 1 }).catch(() => {}); dessiner(); self.scrollTo?.(0, 0); },
+  rembarque() { if (!J) return; J.ab = 0; garderJ(); salle?.presence({ ab: null }).catch(() => {}); eveil(); dessiner(); self.scrollTo?.(0, 0); },
+  h_ry(i, v) { H.ry = Z.choisir(v); pousser(); },
   repartir() { if (!H?.pz) return; Z.repartir(H); recevoir(); },
   h_passer() { if (H.pz) return; if (H.ph !== 'ecrit') return suite(); if (H.t > 2) { H.t = 2; H.tr = 0; pousser(); } else if (seul() || salle?.enLigne && !salle.enLigne()) suite(); },
   h_encore() { H.ph = 'salon'; H.pl = H.pl.filter(p => !p.g); H.pl.forEach(p => { p.s = p.d = 0; }); pousser(); },
