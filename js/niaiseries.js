@@ -9,6 +9,8 @@ const SITE_PUBLIC = 'https://my-manga.github.io/niaiseries/';
 const FOLLERIES = 'https://my-manga.github.io/folleries/';   // la page qui mène à tous les jeux
 
 const F = self.FolleriesFinition;
+// La pause de l'hôte (js/pause.js). Sans ce fichier (page gardée d'une vieille version), le jeu marche sans pause.
+const Z = self.FolleriesPause || { bouton: () => '', bandeau: () => '', arreter() {}, repartir() {}, signaler() {}, court: () => '' };
 // Page gardée d'une vieille version avec des fichiers neufs (le quart d'heure après une mise en ligne) : on relit la page une fois.
 if (!F) { let deja = 1; try { deja = sessionStorage.getItem('relue'); sessionStorage.setItem('relue', '1'); } catch {} if (!deja) fetch(location.pathname, { cache: 'reload' }).then(() => location.reload(), () => {}); }
 const lire = (k, max) => { try { const v = JSON.parse(localStorage.getItem(JEU + '-' + k)); return v && (!max || Date.now() - v.ts < max) ? v.v : null; } catch { return null; } };
@@ -131,12 +133,12 @@ const genre = () => S.v === 'un' ? GENRES[L.ph] || '' : S.v === 'jeu' || S.v ===
 const etatPouls = () => ({ ...L, qn: L.i + 1, tot: L.ph_.length, m: M.multDe(L.i + 1, L.ph_.length), r: L.i, t: 99, tm: 1 });
 const pouls = s => { const moi = J && s.pl.find(p => p.k === J.k), der = s.st >= s.sn - 1; return {
   jeu: JEU + s.g, role: S.v === 'un' ? 'un' : S.v === 'tele' ? 'tele' : H ? 'hote' : 'joueur', type: genre(), ecran: [s.ph, s.r, s.st, ''].join(),
-  n: s.pl.filter(p => !p.g).length, t: s.t, tm: s.tm, m: s.m, qn: s.qn, etape: s.st, moi: !!moi, fini: !!moi?.ok,
+  n: s.pl.filter(p => !p.g).length, t: s.pz ? 99 : s.t, tm: s.tm, m: s.m, qn: s.qn, etape: s.st, moi: !!moi, fini: !!moi?.ok,
   gagnante: s.ph === 'devoile' && der && s.rv?.some(x => x.g && !x.m), suspense: false, double_: F.t(langue, 'double'), final_: F.t(langue, 'finale') }; };
 function direct(s) {   // ce qui bouge chaque seconde, sans redessiner
   const mettre = (k, x) => app.querySelectorAll(`[data-l="${k}"]`).forEach(e => { if (e.textContent !== x) e.textContent = x; });
   const la = s.pl.filter(p => !p.g && !p.w), faits = la.filter(p => p.ok).length;
-  mettre('t', brut('reste', { n: s.t }));
+  mettre('t', s.pz ? Z.court(langue) : brut('reste', { n: s.t })); app.classList.toggle('fx-gele', !!s.pz); Z.signaler(s.g, s.pz);
   mettre('rep', brut('faites', { n: faits, total: la.length }));
   mettre('votes', brut('votes_faits', { n: faits, total: la.length })); F.suivre(app, pouls(s));
   const b = app.querySelector('#n-barre'); if (b) b.style.width = 100 * s.t / (s.tm || 1) + '%';
@@ -248,14 +250,18 @@ const confirmation = () => S.sur === true ? question('quitter') : S.sur === 'c' 
 // À la fin d'une partie. Sur plusieurs cells, la question se pose à la place du bouton : l'hôte qui s'en va ferme la partie de tout le monde.
 const versFolleries = () => R.surClaude ? '' : S.sur === 'f' ? question('folleries_oui') : btn('folleries', 'b_folleries', 'n-clair');
 const autreVersion = () => { const l = H.pl.filter(p => p.ov && !p.g).map(p => p.n); return l.length ? `<div class="n-carte n-sur"><p>${t('version_h', { n: l.length, noms: noms(l) })}</p></div>` : ''; };
-const seul = () => H && !['salon', 'fin'].includes(H.ph) && !H.mq && !H.pl.some(p => !p.g && p.k !== H.moi?.k) ? message('manque', 'seul_texte') : '';
+const seul = () => H && !H.pz && !['salon', 'fin'].includes(H.ph) && !H.mq && !H.pl.some(p => !p.g && p.k !== H.moi?.k) ? message('manque', 'seul_texte') : '';
+const arretable = () => !!H && !H.pz && !['salon', 'fin'].includes(H.ph);
+const bPause = () => arretable() ? Z.bouton(langue, 'n-btn n-petit n-clair') : '';
+const surPause = s => s.pz ? Z.bandeau(langue, { hote: !!H, absents: s.pl.filter(p => p.g).map(p => p.n), cls: 'n-btn' }) : '';
 const message = (a, b, v, boutons = '') => `<section class="n-carte"><h2>${t(a, v)}</h2><p>${t(b, v)}</p>${boutons}</section>`;
 
 function vueJeu() {
   const s = J.hs, k = J.k; if (s?.ph === 'fin') J.fin = s; else if (s && s.ph !== 'ferme' && !s.va) J.fin = null;
-  const reste = J.fin && !H ? vueFin(J.fin, k) : ''; let tete = haut(`<span class="n-moi-puce">${esc(J.nom)}</span>${S.sur ? '' : btn('sur', 'quitter', 'n-petit n-clair')}`) + confirmation();
+  const reste = J.fin && !H ? vueFin(J.fin, k) : ''; let tete = haut(`<span class="n-moi-puce">${esc(J.nom)}</span>${S.sur ? '' : bPause() + btn('sur', 'quitter', 'n-petit n-clair')}`) + confirmation();
   if (s && s.ph !== 'ferme' && !H && s.ver !== VERSION) tete += `<div class="n-carte n-sur"><p>${t('version_j')}</p>${btn('recharger', 'b_recharger')}</div>`;
   if (H) tete += autreVersion() + seul();
+  if (s?.pz) tete += surPause(s);
   if (s?.va || !s && J.va && Date.now() - J.va < 600000) return haut(retour()) + vueChange('va_joueur') + reste;
   if (!s && reste) return tete + reste + `<p class="n-dit">${t('fin_seule')}</p><div class="n-pile">${versFolleries()}</div>`;
   if (!s) return tete + (J.trouve ? message('hote_parti', 'hote_parti2') : message('introuvable', 'introuvable2', { code: J.code }, `<div class="n-pile">${btn('reessayer', 'b_reessayer')}${btn('autre_code', 'b_autre', 'n-pale')}</div>`));
@@ -293,7 +299,7 @@ ${puces(s.pl)}${enChemin(s)}<p class="n-dit">${t('joueurs_n', { n })}. ${manque 
 }
 // L'écran télé : il tient la partie et montre tout, mais il joue pas.
 function vueTele(s) {
-  const tete = haut(`<span class="n-moi-puce">${t('code_de', { code: H.c })}</span>${S.sur ? '' : btn('sur', 'quitter', 'n-petit n-clair')}`) + confirmation() + autreVersion() + seul();
+  const tete = haut(`<span class="n-moi-puce">${t('code_de', { code: H.c })}</span>${S.sur ? '' : bPause() + btn('sur', 'quitter', 'n-petit n-clair')}`) + confirmation() + autreVersion() + seul() + surPause(s);
   const passer = `<div class="n-hote">${btn('h_passer', 'b_passer', 'n-petit n-clair')}</div>`;
   const gang = F.puces(s.pl.map(p => ({ n: p.n, absent: p.g, fait: p.ok, attend: !p.ok })), 'n-puces');
   switch (s.ph) {
@@ -375,8 +381,10 @@ function recevoir() {
   if (la.length && H.ph === 'vote' && la.every(p => H.votes[p.id] !== undefined)) H.t = Math.min(H.t, 3);
   pousser();
 }
+let gel = 0;
 function tic() {
   if (!H || H.ph === 'salon' || H.ph === 'fin') return;
+  if (H.pz) { if (++gel % 60 === 0) envoye = ''; return pousser(); }   // sur pause; la partie est regardée comme fraîche même après une longue pause
   if (!presents().some(p => p.k !== H.moi?.k)) return pousser();   // tout le monde est parti : on met en pause
   if (salle?.enLigne && !salle.enLigne()) return pousser();       // cet appareil a perdu le réseau : le temps des autres arrête
   if (--H.t <= 0) return suite();
@@ -409,7 +417,7 @@ const etapes = rv => { const e = []; const z = rv.filter(x => !x.f.length).lengt
 const noter = (bons, rv, q) => { for (const x of rv) if (x.g && !x.m) bons.push({ q, t: x.t, by: x.by, v: x.f.length }); };
 const meilleure = rv => { const x = rv.filter(x => x.g).sort((a, b) => a.m - b.m)[0]; return x && { t: x.t, by: x.by, m: x.m }; };
 function etat() {
-  const s = { c: H.c, ver: VERSION, g: H.g, k: H.cat, ph: H.ph, r: H.r, qn: H.qn, tot: H.tot, m: M.multDe(H.qn, H.tot), t: Math.max(0, H.t), tm: H.tm,
+  const s = { c: H.c, ver: VERSION, g: H.g, k: H.cat, ph: H.ph, r: H.r, qn: H.qn, tot: H.tot, m: M.multDe(H.qn, H.tot), t: Math.max(0, H.t), tm: H.tm, ...(H.pz && { pz: 1 }),
     pl: H.pl.map(p => ({ k: p.k, n: p.n, s: p.s, d: p.d, ...(p.g && { g: 1 }), ...((H.ph === 'ecrit' ? H.rep[p.id] && !p.e : H.ph === 'vote' && H.votes[p.id] !== undefined) && { ok: 1 }), ...(p.x && { x: 1 }), ...(H.ph === 'vote' && H.choix.some(c => c.by.includes(p.id)) && { i: H.choix.findIndex(c => c.by.includes(p.id)) }), ...(p.r0 > H.r && H.ph !== 'salon' && { w: 1 }) })) };
   if (Object.keys(H.ref).length) s.ref = H.ref;
   if (H.ph !== 'salon' && H.ph !== 'fin') s.q = H.phrases[H.qn - 1].p;
@@ -454,6 +462,7 @@ async function joindre(code, nom, avant) {
       J.g = h.presence.s.g; garderJ(); salle.presence({ g: J.g || null, ...(!Object.keys(J.my).length && { a: null, v: null }) }).catch(() => {});
     }
     if (h) J.trouve = true; else if (!J.trouve) return;
+    if (J.hs?.pz) garderJ();   // une longue pause fait pas vieillir la reprise
     if (S.v === 'attente') { S.v = 'jeu'; garderRetour(); }
     if (S.v === 'jeu') { dessiner(); if (J.hs) envoiAuto(J.hs); }
   });
@@ -472,6 +481,7 @@ function repondre(texte) {
 }
 // Le temps achève : ce qui est écrit part tout seul.
 function envoiAuto(s) {
+  if (s.pz) return;
   if (s.ph !== 'ecrit' || s.t > 2 || J.brouillon?.r !== s.r || !J.brouillon.t.trim()) return;
   if (J.edite === s.r || !s.pl.find(p => p.k === J.k)?.ok) repondre(J.brouillon.t.trim());
 }
@@ -542,7 +552,9 @@ const GESTES = {
   h_cat(i, v) { H.cat = S.cat = v; pousser(); },
   h_partir: partir,
   // Pendant l'écriture, on laisse 2 s pour que ce qui est commencé parte. Un deuxième toucher coupe pas ça.
-  h_passer() { if (H.ph !== 'ecrit') return suite(); if (H.t > 2) { H.t = 2; H.tr = 0; pousser(); } else if (seul() || salle?.enLigne && !salle.enLigne()) suite(); },
+  pause() { if (!arretable()) return; Z.arreter(H); pousser(); },
+  repartir() { if (!H?.pz) return; Z.repartir(H); recevoir(); },
+  h_passer() { if (H.pz) return; if (H.ph !== 'ecrit') return suite(); if (H.t > 2) { H.t = 2; H.tr = 0; pousser(); } else if (seul() || salle?.enLigne && !salle.enLigne()) suite(); },
   h_encore() { H.ph = 'salon'; H.pl = H.pl.filter(p => !p.g); H.pl.forEach(p => { p.s = p.d = 0; }); pousser(); },
   modifier() { J.edite = J.hs.r; J.brouillon = { r: J.hs.r, t: J.my[J.hs.r] || '' }; dernierePhase = ''; envoyer({ e: J.hs.r }); dessiner(); },
   voter(i) {
@@ -557,7 +569,7 @@ const GESTES = {
   un_quitter() { L = S.so = null; garder('un', null); actif(''); aller('accueil'); }
 };
 const doigt = e => e.isTrusted || self.FOLLERIES_DOIGT;
-app.addEventListener('click', e => { if (H || J || L) eveil(); const b = e.target.closest('[data-a]'); if (b && doigt(e) && Date.now() - neufA < 350) return; if (b && !b.disabled) GESTES[b.dataset.a]?.(+b.dataset.i, b.dataset.i); });
+app.addEventListener('click', e => { if (H || J || L) eveil(); const b = e.target.closest('[data-a]'); if (b && b.dataset.a !== 'pause' && doigt(e) && Date.now() - neufA < 350) return; if (b && !b.disabled) GESTES[b.dataset.a]?.(+b.dataset.i, b.dataset.i); });
 F.installer(app);
 app.addEventListener('input', e => { if (e.target.id === 'n-rep' && S.v === 'un') S.saisie = e.target.value; if (e.target.id === 'n-rep' && S.v === 'jeu' && J?.hs) { J.brouillon = { r: J.hs.r, t: e.target.value }; garderJ(); } });
 app.addEventListener('keydown', e => { if (e.target.id === 'n-rep' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.target.form.requestSubmit(); } });
